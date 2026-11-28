@@ -3,6 +3,13 @@
 Repo: lewym90/ogloszenia (aplikacja: https://lewym90.github.io/ogloszenia/).
 Stan: wersja 1.5.0 (rzut z edytora openPlan3D po polsku, połączony z ofertą; wcześniej 1.4.0: kopia zapasowa, kosz) (18.11.2026). Serwer 1.3.0. Firma rusza ok. luty/marzec 2027 — do tego czasu aplikacja testowa.
 
+## Ogłoszenie (1.17.0, 28.11.2026)
+- Wstęp mówi o najmocniejszych faktach (pokoje nieprzechodnie, balkon z metrażem, strona świata, klimatyzacja, garaż) i dostępności, nie powtarza „W skrócie”. Tytuł z metrażem balkonu.
+- Koszty (`koszty()`): przy najmie czynsz administracyjny jedną kwotą, bez składników; „Razem co miesiąc” + co najemca płaci ponad to (prąd wg licznika, internet); „Na start” (pierwszy miesiąc, kaucja, prowizja — tylko gdy znamy każdą kwotę). Umowa i zwierzęta w „WARUNKI NAJMU” (`warunki()`).
+- Bez domyślnego „Lublin” w opisie; checklista wymaga miejscowości. Świadectwo energetyczne nie blokuje publikacji (punkt zalecany); gdy „Tak”, pięć wskaźników nadal obowiązkowe (art. 13 ustawy o charakterystyce energetycznej budynków).
+- Plastikowe okna nie trafiają do ogłoszenia (zostaje strona świata). Wyposażenie: osobno sofa / narożnik, domofon / wideodomofon. Na końcu „Rzut lokalu jest w galerii zdjęć.” (gdy jest rzut) i „Zapraszamy na prezentację.”
+- Moja Agencja ma wersję w Pythonie (`apps/oferty/fakty.py`) sprawdzaną testem słowo w słowo — zmiana generatora tutaj = ta sama zmiana tam.
+
 ## Zasady (od właściciela)
 - Zero ściemy: ogłoszenie tylko z faktów, wizualizacje oznaczone + oryginał, bez pustych słów i presji.
 - Nie płacimy za konto deweloperskie Otodom — publikacja przez kopiowanie pól jednym kliknięciem.
