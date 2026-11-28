@@ -21,7 +21,7 @@ let ok = 0;
 const test = (n, f) => { f(); ok++; console.log('✔', n); };
 
 test('tytuł', () => {
-  assert.equal(M.tytul(o), '3 pokoje, 52,4 m², Czuby Północne — pokoje nieprzechodnie, balkon');
+  assert.equal(M.tytul(o), '3 pokoje, 52,4 m², Czuby Północne — pokoje nieprzechodnie, balkon 3,2 m²');
   assert.equal(M.tytul({ ...o, tytul: 'Własny tytuł' }), 'Własny tytuł');
   assert.equal(M.pokojeSlowo(1), 'pokój'); assert.equal(M.pokojeSlowo(5), 'pokoi'); assert.equal(M.pokojeSlowo(22), 'pokoje'); assert.equal(M.pokojeSlowo(12), 'pokoi');
 });
@@ -32,7 +32,7 @@ test('liczby po polsku', () => {
 test('opis zawiera fakty, koszty, minusy, weryfikację i świadectwo', () => {
   const t = M.opis(o, { agent: { nazwa: 'Marek Lewandowski', telefon: '600 100 200' } });
   console.log('\n----- OPIS -----\n' + t + '\n----- KONIEC -----\n');
-  assert.match(t, /Na sprzedaż mieszkanie 3-pokojowe o powierzchni 52,4/);
+  assert.match(t, /Na sprzedaż mieszkanie 3-pokojowe, 52,4/);
   assert.match(t, /ul\. Wileńska, Czuby Północne, Lublin/);
   assert.match(t, /Piętro: 3 z 4, bez windy/);
   assert.match(t, /Media: średnio ok\. 180 zł\/mies\. \(wg właściciela\)/);
@@ -56,7 +56,11 @@ test('najem: inne sekcje', () => {
   const n = { ...o, transakcja: 'najem', cena: 2400, kaucja: 4800, umeblowanie: 'tak', zwierzeta: 'uzgodnienie', minOkres: 12, umowaNajmu: 'okazjonalny' };
   const t = M.opis(n, {});
   assert.match(t, /Do wynajęcia mieszkanie 3-pokojowe/);
-  assert.match(t, /Najem: 2 400 zł miesięcznie/);
+  assert.match(t, /Najem: 2\s400\szł\/mies\./);
+  assert.match(t, /Razem co miesiąc: 3\s040\szł, do tego media, średnio ok\. 180\szł/);
+  assert.match(t, /Na start: 7\s840\szł \(pierwszy miesiąc i kaucja\)/);
+  assert.match(t, /WARUNKI NAJMU\n– Umowa: najem okazjonalny, minimum 12\smies\.\n– Zwierzęta: do uzgodnienia/);
+  assert.doesNotMatch(t, /fundusz remontowy/, 'przy najmie bez składników czynszu');
   assert.match(t, /Kaucja: 4 800 zł/);
   assert.match(t, /Najemca nie płaci prowizji/);
   assert.doesNotMatch(t, /Cena za m²/);
@@ -147,5 +151,28 @@ test('wstęp z faktów, własny wstęp go zastępuje', () => {
   const w = M.opis({ ...o, lead: 'Mieszkanie po jednym właścicielu' });
   assert.ok(w.startsWith('Mieszkanie po jednym właścicielu.') && !w.includes(auto));
   assert.equal(M.tytulAuto({ ...o, tytul: 'Mój tytuł' }), M.tytul(o));
+});
+test('najem: razem co miesiąc, ponad tę kwotę i koszt na start', () => {
+  const n = { transakcja: 'najem', rodzaj: 'mieszkanie', miasto: 'Kraków', cena: 3500, czynsz: 500, czynszKto: 'najemca', czynszObejmuje: 'fundusz remontowy',
+    prad: 'licznik', internet: 'najemca', kaucja: 3500, prowizjaKl: 'tak', prowizjaKlCzynsz: true };
+  const k = M.koszty(n).join('|').replace(/\u00a0/g, ' ');
+  assert.ok(k.includes('Czynsz administracyjny: 500 zł/mies. (płaci najemca)|'), k);
+  assert.ok(k.includes('Razem co miesiąc: 4 000 zł, do tego prąd według licznika i internet we własnym zakresie'), k);
+  assert.ok(k.includes('Na start: 11 000 zł (pierwszy miesiąc, kaucja i prowizja)'), k);
+  // czynsz wliczony w najem nie liczy się drugi raz, ryczałt za prąd wchodzi do sumy
+  const k2 = M.koszty({ ...n, czynszKto: 'w_cenie', prad: 'ryczalt', pradKwota: 150, internet: 'w_cenie' }).join('|').replace(/\u00a0/g, ' ');
+  assert.ok(k2.includes('Razem co miesiąc: 3 650 zł|'), k2);
+  // prowizja wpisana tekstem — kosztu na start nie zgadujemy
+  assert.ok(!M.koszty({ ...n, prowizjaKlCzynsz: false, prowizjaKlTekst: '50% czynszu' }).some((x) => x.startsWith('Na start')));
+  // przy sprzedaży bez sum
+  assert.ok(!M.koszty({ ...n, transakcja: 'sprzedaz' }).some((x) => /Razem|Na start/.test(x)));
+});
+test('miasto nie podstawia się samo, świadectwo nie blokuje', () => {
+  const bez = { transakcja: 'najem', rodzaj: 'mieszkanie', dzielnica: 'Podgórze', pow: 40 };
+  assert.ok(!/Lublin/.test(M.opis(bez)), 'bez miejscowości nie ma domyślnego miasta');
+  assert.equal(M.checklista(bez).find((x) => x.id === 'lokalizacja').ok, false);
+  const sw = M.checklista({ ...bez, miasto: 'Kraków' }).find((x) => x.id === 'swiad');
+  assert.equal(sw.twarde, false, 'brak świadectwa w ogłoszeniu nie zatrzymuje publikacji');
+  assert.equal(M.dataSlownie('2026-12-01'), '1\u00a0grudnia 2026');
 });
 console.log(`\nModel: ${ok} testów OK`);

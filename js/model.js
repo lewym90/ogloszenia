@@ -30,8 +30,8 @@ export const WERYFIKACJA = [
 export const WYPOSAZENIE = [
   { g: 'Kuchnia', el: { lodowka: 'Lodówka', zmywarka: 'Zmywarka', piekarnik: 'Piekarnik', plyta: 'Płyta grzewcza', okap: 'Okap', mikrofala: 'Mikrofalówka', zabudowaKuch: 'Zabudowa kuchenna' } },
   { g: 'Łazienka i pranie', el: { pralka: 'Pralka', suszarka: 'Suszarka', wanna: 'Wanna', prysznic: 'Prysznic' } },
-  { g: 'Meble', el: { szafy: 'Szafy wnękowe', lozko: 'Łóżko', sofa: 'Sofa / narożnik', stol: 'Stół z krzesłami', biurko: 'Biurko' } },
-  { g: 'Technika i bezpieczeństwo', el: { tv: 'Telewizor', klima: 'Klimatyzacja', internet: 'Światłowód', domofon: 'Domofon / wideodomofon', drzwiAntyw: 'Drzwi antywłamaniowe', alarm: 'Alarm / monitoring', rolety: 'Rolety zewnętrzne', moskitiery: 'Moskitiery' } },
+  { g: 'Meble', el: { szafy: 'Szafy wnękowe', lozko: 'Łóżko', sofa: 'Sofa', naroznik: 'Narożnik', stol: 'Stół z krzesłami', biurko: 'Biurko' } },
+  { g: 'Technika i bezpieczeństwo', el: { tv: 'Telewizor', klima: 'Klimatyzacja', internet: 'Światłowód', domofon: 'Domofon', wideodomofon: 'Wideodomofon', drzwiAntyw: 'Drzwi antywłamaniowe', alarm: 'Alarm / monitoring', rolety: 'Rolety zewnętrzne', moskitiery: 'Moskitiery' } },
 ];
 export const WYP_NAZWY = Object.fromEntries(WYPOSAZENIE.flatMap((g) => Object.entries(g.el)));
 // lista zaznaczonego wyposażenia w kolejności grup (+ dopisane ręcznie)
@@ -186,7 +186,7 @@ export const SEKCJE = [
     { k: 'prowizjaKlTekst', e: 'Wysokość prowizji od kupującego / najemcy', t: 't', gdy: (o) => o.prowizjaKl === 'tak' && !(o.transakcja === 'najem' && o.prowizjaKlCzynsz), pl: 'np. 2% ceny' },
   ] },
   { id: 'lokalizacja', tytul: 'Lokalizacja', pola: [
-    { k: 'miasto', e: 'Miejscowość', t: 't', pl: 'Lublin' },
+    { k: 'miasto', e: 'Miejscowość', t: 't', pl: 'np. Kraków' },
     { k: 'dzielnica', e: 'Dzielnica / osiedle', t: 't', lista: 'dzielnice' },
     { k: 'ulica', e: 'Ulica', t: 't', pl: 'bez numeru' },
     { k: 'pokazUlice', e: 'Pokazuj ulicę w ogłoszeniu', t: 'b' },
@@ -288,6 +288,13 @@ export function data(d) {
   const [r, m, dz] = String(d).split('-');
   return r && m && dz ? `${dz}.${m}.${r}` : String(d);
 }
+const MIESIACE = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+// „2026-12-01” → „1 grudnia 2026”
+export function dataSlownie(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  if (!m || +m[2] < 1 || +m[2] > 12) return data(d);
+  return `${Number(m[3])}${nbsp}${MIESIACE[+m[2] - 1]} ${m[1]}`;
+}
 // wysokość prowizji od kupującego / najemcy: z czynszu (liczona na bieżąco) albo wpisana ręcznie
 export function prowizjaKlienta(o) {
   if (o.prowizjaKl !== 'tak') return '';
@@ -315,7 +322,7 @@ const miejsce = (o) => {
   const czesci = [];
   if (o.pokazUlice && o.ulica) czesci.push(`ul.${nbsp}${o.ulica.replace(/^ul\.?\s*/i, '')}`);
   if (o.dzielnica) czesci.push(o.dzielnica);
-  czesci.push(o.miasto || 'Lublin');
+  if (o.miasto) czesci.push(o.miasto);
   return czesci.join(', ');
 };
 
@@ -332,7 +339,7 @@ export function tytul(o) {
   let t = cz.join(', ');
   const dodatki = [];
   if (o.nieprzechodnie && Number(o.pokoje) > 1) dodatki.push('pokoje nieprzechodnie');
-  if (o.balkon && o.balkon !== 'brak') dodatki.push(wybor('balkon', o.balkon).toLowerCase());
+  if (o.balkon && o.balkon !== 'brak') dodatki.push(`${wybor('balkon', o.balkon).toLowerCase()}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
   if (['podziemny', 'garaz'].includes(o.parking)) dodatki.push(o.parking === 'podziemny' ? 'garaż podziemny' : 'garaż');
   if (dodatki.length) t += ` — ${dodatki.slice(0, 2).join(', ')}`;
   return t;
@@ -341,18 +348,89 @@ export function tytul(o) {
 // ---------- wstęp złożony z faktów ----------
 export function wstepAuto(o) {
   const najem = o.transakcja === 'najem';
-  const r = rodzajFraza(o);
-  let l1 = `${najem ? 'Do wynajęcia' : 'Na sprzedaż'} ${r}`;
-  if (o.pow) l1 += ` o powierzchni ${m2(o.pow)}`;
-  l1 += ` — ${miejsce(o)}.`;
-  const l2 = [];
-  const pt = pietroTekst(o);
-  if (pt) l2.push(pt + (o.winda === 'tak' ? ', winda' : o.winda === 'nie' ? ', bez windy' : ''));
-  if (o.rok) l2.push(`budynek z${nbsp}${o.rok}${nbsp}r.${wg(o, 'rok')}`);
-  if (znane(o.stan)) l2.push(wybor('stan', o.stan).toLowerCase());
-  return [l1, l2.length ? zdanie(l2.join(', ')) : ''].filter(Boolean).join(' ');
+  const gdzie = miejsce(o);
+  const l1 = `${najem ? 'Do wynajęcia' : 'Na sprzedaż'} ${rodzajFraza(o)}${o.pow ? `, ${m2(o.pow)}` : ''}${gdzie ? ` — ${gdzie}` : ''}.`;
+  // najmocniejsze fakty, bez powtarzania listy „W skrócie”
+  const at = [];
+  if (o.nieprzechodnie && Number(o.pokoje) > 1) at.push('wszystkie pokoje nieprzechodnie');
+  if (o.balkon && o.balkon !== 'brak') at.push(`${wybor('balkon', o.balkon).toLowerCase()}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
+  if (o.ekspozycja) at.push(`okna na ${o.ekspozycja}`);
+  if (o.wyp && o.wyp.klima) at.push('klimatyzacja');
+  if (o.parking === 'podziemny') at.push('miejsce w garażu podziemnym');
+  else if (o.parking === 'garaz') at.push('garaż');
+  const st = [];
+  if (najem && UMEBLOWANIE_ZDANIE[o.umeblowanie]) st.push(UMEBLOWANIE_ZDANIE[o.umeblowanie]);
+  if (znane(o.stan)) st.push(wybor('stan', o.stan).toLowerCase());
+  if (o.dostepneOd) st.push(`dostępne od ${dataSlownie(o.dostepneOd)}`);
+  return [l1, zdanie(at.slice(0, 4).join(', ')), zdanie(st.join(', '))].filter(Boolean).join(' ');
 }
+const UMEBLOWANIE_ZDANIE = { tak: 'umeblowane', czesciowo: 'częściowo umeblowane', nie: 'nieumeblowane' };
 export const tytulAuto = (o) => tytul({ ...o, tytul: '' });
+
+// ---------- koszty: każda kwota, kto płaci i ile razem — bez niespodzianek ----------
+const RACHUNKI = [
+  ['prad', 'Prąd', 'prąd', { licznik: 'według licznika, płaci najemca', w_cenie: 'w cenie najmu' }],
+  ['gaz', 'Gaz', 'gaz', { licznik: 'według licznika, płaci najemca', w_cenie: 'w cenie najmu' }],
+  ['internet', 'Internet', 'internet', { najemca: 'najemca zakłada sam', w_cenie: 'w cenie najmu' }],
+];
+const podane = (v) => v !== undefined && v !== null && v !== '';
+const wyliczenie = (L) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} i ${L[L.length - 1]}` : L.join(''));
+export function koszty(o) {
+  const najem = o.transakcja === 'najem';
+  const k = [];
+  if (o.cena) k.push(`${najem ? 'Najem' : 'Cena'}: ${zl(o.cena)}${najem ? '/mies.' : ''}${o.cenaNeg ? ' (do negocjacji)' : ''}`);
+  if (!najem && o.cena && o.pow) k.push(`Cena za m²: ${zl(Number(o.cena) / Number(o.pow))}`);
+  if (podane(o.czynsz)) {
+    // przy najmie wystarczy kwota i kto płaci — składniki opłat wspólnoty to sprawa właściciela
+    const obej = !najem && o.czynszObejmuje ? ` — obejmuje: ${o.czynszObejmuje.trim().replace(/\.$/, '')}` : '';
+    const kto = najem ? ({ najemca: ' (płaci najemca)', w_cenie: ` (wliczony w${nbsp}kwotę najmu)` }[o.czynszKto] || '') : '';
+    k.push(`Czynsz administracyjny: ${zl(o.czynsz)}/mies.${wg(o, 'czynsz')}${kto}${obej}`);
+  }
+  let razem = najem && o.cena ? Number(o.cena) : null;
+  if (razem !== null && podane(o.czynsz) && o.czynszKto !== 'w_cenie') razem += Number(o.czynsz);
+  const ponad = [];
+  if (najem) {
+    for (const [klucz, nazwa, maly, slowa] of RACHUNKI) {
+      const v = o[klucz];
+      if (slowa[v]) {
+        k.push(`${nazwa}: ${slowa[v]}`);
+        if (v === 'licznik') ponad.push(`${maly} według licznika`);
+        else if (v === 'najemca') ponad.push(`${maly} we własnym zakresie`);
+      } else if (v === 'ryczalt' || v === 'oplata') {
+        const kw = o[`${klucz}Kwota`], co = v === 'ryczalt' ? 'ryczałt' : 'dopłata';
+        k.push(kw ? `${nazwa}: ${co} ${zl(kw)}/mies.` : `${nazwa}: ${co}`);
+        if (kw && razem !== null) razem += Number(kw);
+        else if (!kw) ponad.push(`${maly} (${co})`);
+      }
+    }
+  }
+  if (o.media && !(najem && (o.prad || o.gaz))) {
+    k.push(`Media: średnio ok. ${zl(o.media)}/mies.${wg(o, 'media')}`);
+    if (najem) ponad.push(`media, średnio ok. ${zl(o.media)}`);
+  }
+  if (razem !== null) k.push(`Razem co miesiąc: ${zl(razem)}${ponad.length ? `, do tego ${wyliczenie(ponad)}` : ''}`);
+  if (najem && o.kaucja) k.push(`Kaucja: ${zl(o.kaucja)} (zwrotna)`);
+  if (o.prowizjaKl === 'brak') k.push(`${najem ? 'Najemca' : 'Kupujący'} nie płaci prowizji`);
+  if (prowizjaKlienta(o)) k.push(`Prowizja od ${najem ? 'najemcy' : 'kupującego'}: ${prowizjaKlienta(o)}`);
+  // koszt wejścia: pierwszy miesiąc, kaucja i prowizja — tylko gdy znamy każdą kwotę
+  const prow = o.prowizjaKl === 'brak' ? 0 : o.prowizjaKl === 'tak' && o.prowizjaKlCzynsz && o.cena ? Number(o.cena) : null;
+  if (razem !== null && prow !== null) {
+    const co = ['pierwszy miesiąc', o.kaucja ? 'kaucja' : '', prow ? 'prowizja' : ''].filter(Boolean);
+    k.push(`Na start: ${zl(razem + Number(o.kaucja || 0) + prow)} (${wyliczenie(co)})`);
+  }
+  return k;
+}
+// warunki najmu: rodzaj umowy, minimalny okres, zwierzęta
+export function warunki(o) {
+  if (o.transakcja !== 'najem') return [];
+  const w = [];
+  const u = { okazjonalny: 'Umowa: najem okazjonalny', zwykly: 'Umowa najmu', instytucjonalny: 'Umowa: najem instytucjonalny' }[o.umowaNajmu];
+  if (u) w.push(`${u}${o.minOkres ? `, minimum ${o.minOkres}${nbsp}mies.` : ''}`);
+  else if (o.minOkres) w.push(`Minimalny okres najmu: ${o.minOkres}${nbsp}mies.`);
+  const z = { tak: 'Zwierzęta: akceptowane', nie: 'Bez zwierząt', uzgodnienie: 'Zwierzęta: do uzgodnienia' }[o.zwierzeta];
+  if (z) w.push(z);
+  return w;
+}
 
 // ---------- opis pełny (Otodom, OLX, strona) ----------
 export function opis(o, ctx = {}) {
@@ -372,8 +450,9 @@ export function opis(o, ctx = {}) {
   if (o.rok || bud) s.push(`Budynek: ${[bud, o.rok ? `rok budowy ${o.rok}${wg(o, 'rok')}` : ''].filter(Boolean).join(', ')}`);
   if (o.stan) s.push(`Stan: ${wybor('stan', o.stan).toLowerCase()}`);
   if (znane(o.ogrzewanie)) s.push(`Ogrzewanie: ${wybor('ogrzewanie', o.ogrzewanie).toLowerCase()}${wg(o, 'ogrzewanie')}`);
-  if (znane(o.okna)) s.push(`Okna: ${wybor('okna', o.okna).toLowerCase()}${o.ekspozycja ? `, strony: ${o.ekspozycja}` : ''}`);
-  else if (o.ekspozycja) s.push(`Okna na: ${o.ekspozycja}`);
+  // plastikowe okna to dziś standard — w ogłoszeniu tylko strona świata
+  if (znane(o.okna) && o.okna !== 'plastikowe') s.push(`Okna: ${wybor('okna', o.okna).toLowerCase()}${o.ekspozycja ? `, na ${o.ekspozycja}` : ''}`);
+  else if (o.ekspozycja) s.push(`Okna na ${o.ekspozycja}`);
   if (o.balkon && o.balkon !== 'brak') s.push(`${wybor('balkon', o.balkon)}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
   if (o.piwnica && o.piwnica !== 'brak') s.push(wybor('piwnica', o.piwnica));
   if (o.parking && o.parking !== 'brak') {
@@ -386,7 +465,7 @@ export function opis(o, ctx = {}) {
   }
   if (!najem && o.wlasnosc) s.push(`Forma własności: ${wybor('wlasnosc', o.wlasnosc).toLowerCase()}${wg(o, 'wlasnosc')}`);
   if (najem && o.umeblowanie) s.push(wybor('umeblowanie', o.umeblowanie));
-  if (o.dostepneOd) s.push(`Dostępne od: ${data(o.dostepneOd)}`);
+  if (o.dostepneOd) s.push(`Dostępne od ${dataSlownie(o.dostepneOd)}`);
   if (s.length) A.push(`W SKRÓCIE\n${s.map((x) => `– ${x}`).join('\n')}`);
 
   // pomieszczenia
@@ -408,18 +487,10 @@ export function opis(o, ctx = {}) {
   if (atuty.length) A.push(`${najem ? 'CO ZYSKUJESZ' : 'ATUTY'}\n${atuty.map((x) => `– ${x}`).join('\n')}`);
 
   // koszty
-  const k = [];
-  if (o.cena) k.push(`${najem ? 'Najem' : 'Cena'}: ${zl(o.cena)}${najem ? ' miesięcznie' : ''}${o.cenaNeg ? ' (do negocjacji)' : ''}`);
-  if (!najem && o.cena && o.pow) k.push(`Cena za m²: ${zl(Number(o.cena) / Number(o.pow))}`);
-  if (o.czynsz !== undefined && o.czynsz !== null && o.czynsz !== '') k.push(`Czynsz administracyjny: ${zl(o.czynsz)}/mies.${wg(o, 'czynsz')}${o.czynszObejmuje ? ` — obejmuje: ${o.czynszObejmuje.trim().replace(/\.$/, '')}` : ''}`);
-  if (o.media) k.push(`Media: średnio ok. ${zl(o.media)}/mies.${wg(o, 'media')}`);
-  if (najem && o.kaucja) k.push(`Kaucja: ${zl(o.kaucja)}`);
-  if (najem && o.minOkres) k.push(`Minimalny okres najmu: ${o.minOkres}${nbsp}mies.`);
-  if (najem && o.umowaNajmu) k.push(`Umowa: ${wybor('umowaNajmu', o.umowaNajmu).toLowerCase()}`);
-  if (najem && o.zwierzeta) k.push(`Zwierzęta: ${wybor('zwierzeta', o.zwierzeta).toLowerCase()}`);
-  if (o.prowizjaKl === 'brak') k.push(`${najem ? 'Najemca' : 'Kupujący'} nie płaci prowizji`);
-  if (prowizjaKlienta(o)) k.push(`Prowizja od ${najem ? 'najemcy' : 'kupującego'}: ${prowizjaKlienta(o)}`);
+  const k = koszty(o);
   if (k.length) A.push(`KOSZTY\n${k.map((x) => `– ${x}`).join('\n')}`);
+  const wa = warunki(o);
+  if (wa.length) A.push(`WARUNKI NAJMU\n${wa.map((x) => `– ${x}`).join('\n')}`);
 
   // okolica
   const ok = (o.okolica || []).filter((x) => x.nazwa);
@@ -453,7 +524,10 @@ export function opis(o, ctx = {}) {
   // wizualizacje
   if ((o.zdj || []).some((z) => z.wiz)) A.push('Zdjęcia oznaczone „Wizualizacja” pokazują pomieszczenia z meblami dodanymi cyfrowo. Obok każdej wizualizacji jest oryginalne zdjęcie.');
 
+  if ((o.zdj || []).some((z) => z.pom === 'rzut')) A.push('Rzut lokalu jest w galerii zdjęć.');
+
   // stopka
+  A.push('Zapraszamy na prezentację.');
   const ag = ctx.agent || {};
   const st = [`${ag.firma || 'AM Nieruchomości'}${ag.haslo ? ` — ${ag.haslo}` : ''}`];
   if (ag.nazwa || ag.telefon) st.push(`Kontakt: ${[ag.nazwa, ag.telefon].filter(Boolean).join(', tel. ')}`);
@@ -586,7 +660,7 @@ export function checklista(o) {
   add('cena', 'Cena podana', !puste(o.cena) && Number(o.cena) > 0, true, 'karta');
   add('prowizja', 'Określone, czy kupujący / najemca płaci prowizję, i w jakiej wysokości', !!o.prowizjaKl && (o.prowizjaKl === 'brak' || !!prowizjaKlienta(o)), true, 'karta');
   add('pow', 'Powierzchnia podana i ma źródło', !puste(o.pow) && o.zr?.pow, true, 'karta', puste(o.pow) ? '' : 'Zaznacz, skąd jest metraż: dokument, pomiar albo wg właściciela.');
-  add('lokalizacja', 'Dzielnica / lokalizacja podana', o.dzielnica || o.miasto, true, 'karta');
+  add('lokalizacja', 'Miejscowość podana', !!o.miasto, true, 'karta');
   if (['mieszkanie', 'dom', 'lokal'].includes(r)) add('pokoje', 'Liczba pokoi podana', !puste(o.pokoje), true, 'karta');
   if (['mieszkanie', 'lokal', 'pokoj'].includes(r)) add('pietro', 'Piętro i liczba pięter podane', !puste(o.pietro) && !puste(o.pieter), true, 'karta');
   if (['mieszkanie', 'pokoj'].includes(r)) add('czynsz', 'Czynsz administracyjny podany kwotą', !puste(o.czynsz), true, 'karta');
@@ -595,7 +669,7 @@ export function checklista(o) {
     add('dostepne', 'Data dostępności podana', !!o.dostepneOd, true, 'karta');
   }
   if (!najem && r !== 'garaz') add('wlasnosc', 'Forma własności podana i ma źródło', o.wlasnosc && o.zr?.wlasnosc, true, 'karta');
-  if (BUD.includes(r)) add('swiad', 'Świadectwo energetyczne: odpowiedź udzielona', !!o.swiad, true, 'karta');
+  // świadectwo nie zatrzymuje ogłoszenia; gdy jest wpisane jako „Tak”, wskaźniki muszą być pełne (art. 13 ustawy)
   if (o.swiad === 'tak') add('swiadPola', 'Wszystkie 5 wskaźników ze świadectwa wpisane (obowiązek ustawowy)', ['eu', 'ek', 'ep', 'oze', 'co2'].every((k) => !puste(o[k])), true, 'karta');
   if (BUD.includes(r)) {
     const pom = (o.pom || []).filter((p) => p.nazwa || p.typ);
@@ -614,6 +688,7 @@ export function checklista(o) {
   const slowa = kontrolaSlow(o);
   add('slowa', 'Bez pustych słów, wykrzykników i presji', slowa.length === 0, true, 'ogloszenie', slowa.length ? `Do poprawy: ${slowa.length}` : '');
   // zalecane
+  if (BUD.includes(r)) add('swiad', 'Świadectwo energetyczne: wskaźniki, jeśli właściciel je udostępni', !!o.swiad, false, 'karta');
   if (BUD.includes(r) && r !== 'pokoj') add('rok', 'Rok budowy podany (albo zaznaczone „nie wiem”)', !puste(o.rok) || !!o.rokNieznany, false, 'karta');
   if (BUD.includes(r)) add('ogrzewanie', 'Ogrzewanie podane', !!o.ogrzewanie, false, 'karta');
   add('minusy', '„Co warto wiedzieć” — co najmniej jedna uczciwa uwaga', (o.minusy || []).some((m) => m.t), false, 'karta');
@@ -633,7 +708,7 @@ export function gotowosc(o) {
 // punkt kontrolny → ekran, pole do podświetlenia i krótka nazwa braku (spis karty, „Co dalej”)
 export const CEL_PUNKTU = {
   podstawy: ['podstawy', 'rodzaj', 'rodzaj nieruchomości'], cena: ['podstawy', 'cena', 'cena'], prowizja: ['podstawy', 'prowizjaKl', 'prowizja klienta'],
-  lokalizacja: ['lokalizacja', 'dzielnica', 'dzielnica'], pow: ['lokal', 'pow', 'powierzchnia i jej źródło'], pokoje: ['lokal', 'pokoje', 'liczba pokoi'],
+  lokalizacja: ['lokalizacja', 'miasto', 'miejscowość'], pow: ['lokal', 'pow', 'powierzchnia i jej źródło'], pokoje: ['lokal', 'pokoje', 'liczba pokoi'],
   pietro: ['lokal', 'pietro', 'piętro'], wlasnosc: ['lokal', 'wlasnosc', 'forma własności i jej źródło'], rok: ['lokal', 'rok', 'rok budowy'], ogrzewanie: ['lokal', 'ogrzewanie', 'ogrzewanie'],
   czynsz: ['koszty', 'czynsz', 'czynsz'], kaucja: ['koszty', 'kaucja', 'kaucja'], dostepne: ['koszty', 'dostepneOd', 'dostępność od'],
   swiad: ['energia', 'swiad', 'świadectwo energetyczne'], swiadPola: ['energia', 'eu', 'wskaźniki ze świadectwa'], pomieszczenia: ['pom', null, 'metraże pomieszczeń'],
@@ -647,7 +722,7 @@ export function polaWymagane(o) {
   for (const x of checklista(o)) {
     if (!x.twarde) continue;
     if (x.id === 'podstawy') { z.add('transakcja'); z.add('rodzaj'); continue; }
-    if (x.id === 'lokalizacja') { z.add('miasto'); z.add('dzielnica'); continue; }
+    if (x.id === 'lokalizacja') { z.add('miasto'); continue; }
     if (x.id === 'pietro') { z.add('pietro'); z.add('pieter'); continue; }
     if (x.id === 'swiadPola') { for (const k of ['eu', 'ek', 'ep', 'oze', 'co2']) z.add(k); continue; }
     const c = CEL_PUNKTU[x.id];
