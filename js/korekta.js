@@ -78,13 +78,23 @@ export function homografia(z, d) {
   return [...bb.map((v, i) => v / A[i][i]), 1];
 }
 
-// przekształcenie geometryczne: najpierw obrót wokół środka, potem piony (trapez → prostokąt)
+// ogniskowa przyjmowana do pionów (ułamek dłuższego boku) — ok. 21 mm ekwiwalentu: między zwykłym a szerokim aparatem telefonu
+export const OGNISKOWA = 0.6;
+// przekształcenie geometryczne: najpierw obrót wokół środka, potem piony.
+// Piony = obrót aparatu w pionie do poziomu (jak obiektyw z przesuwem): zbieżne pionowe linie stają się równoległe,
+// a ściana na wprost zachowuje proporcje (sam trapez → prostokąt poszerzał górę bez wydłużenia → rzeczy „rozciągnięte”).
+// piony = zbieżność: dla p > 0 linie schodzą się ku górze, górna krawędź ma szerokość (1 − p)·dolnej.
 export function przeksztalcenie(W, H, p) {
   const a = (p.obrot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), cx = W / 2, cy = H / 2;
   const R = [c, -s, cx - c * cx + s * cy, s, c, cy - s * cx - c * cy, 0, 0, 1];
-  const k = p.piony * W / 2;
-  const P = Math.abs(p.piony) < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1]
-    : homografia([[k, 0], [W - k, 0], [W, H], [0, H]], [[0, 0], [W, 0], [W, H], [0, H]]);
+  let P = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  if (Math.abs(p.piony) >= 1e-6) {
+    // punkt zbiegu pionów w odległości D od środka (w górę dla p > 0); kąt pochylenia aparatu: tg θ = f / D
+    const f = OGNISKOWA * Math.max(W, H), D = H / p.piony - H / 2, t = Math.atan(f / D), ct = Math.cos(t), st = Math.sin(t);
+    // K·Rx(θ)·K⁻¹ we współrzędnych od środka, przeskalowane tak, by w środku szerokość się nie zmieniała
+    const M = [ct, 0, 0, 0, ct * ct, -ct * st * f, 0, st / f, ct];
+    P = mnoz([1, 0, cx, 0, 1, cy, 0, 0, 1], mnoz(M, [1, 0, -cx, 0, 1, -cy, 0, 0, 1]));
+  }
   const F = mnoz(P, R);
   return { F, odw: odwroc(F) };
 }

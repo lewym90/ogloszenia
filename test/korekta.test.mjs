@@ -91,6 +91,31 @@ const wyprost = K.obrob(krzywe, K.analiza(krzywe), W, H);
 const reszta = K.pionyAuto(wyprost);
 ok(Math.abs(reszta.obrot) < 0.3 && Math.abs(reszta.piony) < 0.02, `po korekcie linie pionowe (reszta: ${JSON.stringify(reszta)})`);
 
+// 6b. proporcje: prawdziwy aparat pochylony w górę / w dół patrzy na ścianę w kratkę (kwadraty 40 cm);
+// po wyrównaniu kwadraty mają zostać kwadratami (u góry, w środku i u dołu), także gdy ogniskowa aparatu jest inna niż zakładana
+function aparat(alfa, fRel) {
+  const f = fRel * Math.max(W, H), ca = Math.cos(alfa), sa = Math.sin(alfa), d = new Uint8ClampedArray(W * H * 4), Dz = 3, kr = 0.4;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let jas = 0;
+    for (let sy = 0; sy < 3; sy++) for (let sx = 0; sx < 3; sx++) {
+      const u = x + (sx + 0.5) / 3 - W / 2, v = y + (sy + 0.5) / 3 - H / 2, t = Dz / (f * ca - v * sa), X = t * u, Y = t * (v * ca + f * sa);
+      jas += Math.min(Math.abs(X / kr - Math.round(X / kr)), Math.abs(Y / kr - Math.round(Y / kr))) * kr < 0.012 ? 0.3 : 1;
+    }
+    const o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = (200 * jas) / 9; d[o + 3] = 255;
+  }
+  const rzut = (X, Y) => { const zc = Y * sa + Dz * ca; return [W / 2 + (f * X) / zc, H / 2 + (f * (Y * ca - Dz * sa)) / zc]; };
+  return { src: { data: d, width: W, height: H }, rzut };
+}
+for (const [st, fRel] of [[-10, 0.6], [-6, 0.45], [6, 0.8], [10, 0.6]]) {
+  const { src: zd, rzut } = aparat((st * Math.PI) / 180, fRel), g = K.autoWyrownanie(zd), { F } = K.przeksztalcenie(W, H, K.normuj(g));
+  const pr = [0.2, 0.5, 0.8].map((vy) => {
+    let lo = -10, hi = 10; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (rzut(0, m)[1] < vy * H) lo = m; else hi = m; }
+    const q = [[-0.2, lo - 0.2], [0.2, lo - 0.2], [0.2, lo + 0.2], [-0.2, lo + 0.2]].map(([a, b]) => K.zastosuj(F, ...rzut(a, b)));
+    return (q[3][1] - q[0][1] + q[2][1] - q[1][1]) / (q[1][0] - q[0][0] + q[2][0] - q[3][0]);
+  });
+  ok(g.piony && pr.every((r) => Math.abs(r - 1) < 0.03), `pochylenie ${st}°, ogniskowa ${fRel}: piony ${g.piony}, kwadraty po wyrównaniu ${pr.map((r) => r.toFixed(2)).join(' / ')}`);
+}
+
 // 7. szybkość: 2560×1920 (pełne zdjęcie)
 const duze = szum(2560, 1920);
 const t0 = performance.now(); K.obrob(duze, { ev: 0.4, temp: 0.2, obrot: 2, piony: 0.1 }); const ms = performance.now() - t0;
