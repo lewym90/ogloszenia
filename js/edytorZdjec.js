@@ -15,7 +15,7 @@ const SUWAKI = [
   { k: 'ostr', n: 'Ostrość', min: 0, max: 1, krok: 0.01, pok: (v) => `${Math.round(v * 100)}%` },
   { g: 'Piony' },
   { k: 'obrot', n: 'Prostowanie', min: -10, max: 10, krok: 0.1, pok: (v) => `${znak(v, 1)}°`, siatka: true },
-  { k: 'piony', n: 'Zbieżność pionów', min: -0.4, max: 0.4, krok: 0.005, pok: (v) => znak(v * 250, 0), siatka: true },
+  { k: 'piony', n: 'Zbieżność pionów', min: -0.8, max: 0.8, krok: 0.005, pok: (v) => znak(v * 250, 0), siatka: true },
   { g: 'Kadr' },
   { k: 'zoom', n: 'Przybliżenie', min: 0.5, max: 1, krok: 0.01, odwr: true, pok: (v) => `${Math.round((1 / v) * 100)}%` },
 ];

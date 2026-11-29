@@ -116,6 +116,32 @@ for (const [st, fRel] of [[-10, 0.6], [-6, 0.45], [6, 0.8], [10, 0.6]]) {
   ok(g.piony && pr.every((r) => Math.abs(r - 1) < 0.03), `pochylenie ${st}°, ogniskowa ${fRel}: piony ${g.piony}, kwadraty po wyrównaniu ${pr.map((r) => r.toFixed(2)).join(' / ')}`);
 }
 
+// 6c. mocno pochylony szeroki aparat (w dół, 15°) i pionowe krawędzie tylko z jednej strony zdjęcia:
+// automat nie myli pochylenia z przechyłem (wcześniej obracał takie zdjęcia o kilka stopni)
+function aparatJedna(alfa, fRel) {
+  const f = fRel * Math.max(W, H), ca = Math.cos(alfa), sa = Math.sin(alfa), d = new Uint8ClampedArray(W * H * 4), Dz = 3, kr = 0.4;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let jas = 0;
+    for (let sy = 0; sy < 3; sy++) for (let sx = 0; sx < 3; sx++) {
+      const u = x + (sx + 0.5) / 3 - W / 2, v = y + (sy + 0.5) / 3 - H / 2, t = Dz / (f * ca - v * sa), X = t * u, Y = t * (v * ca + f * sa);
+      const fy = Math.abs(Y / kr - Math.round(Y / kr)) * kr, fx = X < -0.2 ? Math.abs(X / kr - Math.round(X / kr)) * kr : 1;
+      jas += Math.min(fx, fy) < 0.012 ? 0.3 : 1;
+    }
+    const o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = (200 * jas) / 9; d[o + 3] = 255;
+  }
+  return { data: d, width: W, height: H };
+}
+const mocne = K.pionyAuto(aparatJedna((15 * Math.PI) / 180, 0.6));
+ok(Math.abs(mocne.obrot) < 1.2 && mocne.piony < -0.35, `pochylenie 15°, piony z jednej strony: ${JSON.stringify(mocne)}`);
+const auto = K.autoWyrownanie(aparat((22 * Math.PI) / 180, 0.45).src);
+ok(K.pokrycie(W, H, auto) >= K.MIN_POKRYCIE - 0.005 && auto.piony < -0.3, `bardzo mocne pochylenie: w kadrze zostaje ≥ ${K.MIN_POKRYCIE * 100}% zdjęcia (${JSON.stringify(auto)}, ${(K.pokrycie(W, H, auto) * 100).toFixed(0)}%)`);
+// odręczne kreski / zrzut ekranu: punkt zbiegu tuż przy zdjęciu = niewiarygodne, geometria bez zmian
+const kreski = { data: new Uint8ClampedArray(W * H * 4).fill(230), width: W, height: H };
+for (let y = 0; y < H; y++) for (const [x0, k] of [[150, 0.6], [330, -0.6], [240, 0.05]]) for (let dx = -2; dx <= 2; dx++) {
+  const x = Math.round(x0 + k * (y - H / 2) + dx); if (x >= 0 && x < W) { const o = (y * W + x) * 4; kreski.data[o] = kreski.data[o + 1] = kreski.data[o + 2] = 40; } }
+const kr = K.pionyAuto(kreski);
+ok(Math.abs(kr.obrot) < 3 && Math.abs(kr.piony) <= 0.8, `kreski zbiegające się w zdjęciu: ${JSON.stringify(kr)}`);
+
 // 7. szybkość: 2560×1920 (pełne zdjęcie)
 const duze = szum(2560, 1920);
 const t0 = performance.now(); K.obrob(duze, { ev: 0.4, temp: 0.2, obrot: 2, piony: 0.1 }); const ms = performance.now() - t0;

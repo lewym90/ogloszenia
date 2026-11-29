@@ -12,7 +12,7 @@ import * as HY from './hybryda.js';
 import * as AM from './obrobkaAM.js';
 import * as SN from './obrobkaSiec.js';
 
-export const WERSJA = '1.18.4';
+export const WERSJA = '1.18.5';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1643,9 +1643,9 @@ async function wyrownajRdzen(oid, z, cicho) {
   const g = KZ.autoWyrownanie(await rozkoduj(blob, 520));
   if (!g.obrot && !g.piony) return 'proste';
   const stare = KZ.normuj(z.kor?.par);
-  // pv 2: piony z zachowaniem proporcji (od 1.18.4) — zdjęcia wyrównane starym sposobem liczymy od nowa
-  if (stare.pv === 2 && Math.abs(stare.obrot - g.obrot) < 0.05 && Math.abs(stare.piony - g.piony) < 0.002) return 'juz';
-  await zapiszParametry(oid, z.id, blob, { ...(z.kor?.par || {}), obrot: g.obrot, piony: g.piony, px: 0, py: 0, pv: 2 });
+  // pv 3: piony z punktu zbiegu (od 1.18.5) — zdjęcia wyrównane starym sposobem liczymy od nowa
+  if (stare.pv === 3 && Math.abs(stare.obrot - g.obrot) < 0.05 && Math.abs(stare.piony - g.piony) < 0.002) return 'juz';
+  await zapiszParametry(oid, z.id, blob, { ...(z.kor?.par || {}), obrot: g.obrot, piony: g.piony, px: 0, py: 0, pv: 3 });
   return 'ok';
 }
 async function wyrownajZdjecie(oid, id) {

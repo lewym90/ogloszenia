@@ -4,7 +4,7 @@
 
 export const DOMYSLNE = Object.freeze({ ev: 0, cienie: 0, temp: 0, odcien: 0, obrot: 0, piony: 0, proporcje: 'org', zoom: 1, px: 0, py: 0,
   swiatlo: 0, klar: 0, ostr: 0, zyw: 0, kontrast: 0, wariant: '' });
-export const ZAKRES = { ev: [-1.5, 1.5], cienie: [0, 1], temp: [-1, 1], odcien: [-1, 1], obrot: [-10, 10], piony: [-0.4, 0.4], zoom: [0.5, 1],
+export const ZAKRES = { ev: [-1.5, 1.5], cienie: [0, 1], temp: [-1, 1], odcien: [-1, 1], obrot: [-10, 10], piony: [-0.8, 0.8], zoom: [0.5, 1],
   swiatlo: [0, 1], klar: [0, 1], ostr: [0, 1], zyw: [0, 1], kontrast: [0, 1] };
 // wersje „Obróbki” — różnią się tylko światłem i kolorem
 export const WARIANTY = { naturalna: 'Naturalna', jasna: 'Jasna', ciepla: 'Ciepła' };
@@ -322,13 +322,22 @@ export function autoObrobka(src) {
   }
   return wynik;
 }
+// jaka część oryginału zostaje w kadrze po korekcie (0..1)
+export function pokrycie(W, H, p) {
+  const k = kadr(W, H, p);
+  const r = [[k.x, k.y], [k.x + k.w, k.y], [k.x + k.w, k.y + k.h], [k.x, k.y + k.h]].map(([x, y]) => zastosuj(k.odw, x, y));
+  let a = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % 4]; a += x1 * y2 - x2 * y1; }
+  return Math.abs(a) / 2 / (W * H);
+}
+// najmniej oryginału, jaki automat zostawia w kadrze — przy mocno pochylonym aparacie piony prostowane tylko do tej granicy
+export const MIN_POKRYCIE = 0.7;
 // kafelek „Wyrównaj”: tylko geometria (prostowanie i piony)
 export function autoWyrownanie(src) {
-  const g = pionyAuto(src);
-  if (g.obrot || g.piony) {
-    const r = pionyAuto(obrob(src, g, src.width, src.height));
-    g.obrot = Math.round(Math.max(-8, Math.min(8, g.obrot + r.obrot)) * 100) / 100;
-    g.piony = Math.round(Math.max(-0.3, Math.min(0.3, g.piony + r.piony)) * 1000) / 1000;
+  const g = pionyAuto(src), W = src.width, H = src.height;
+  if (g.piony && pokrycie(W, H, g) < MIN_POKRYCIE) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (pokrycie(W, H, { ...g, piony: g.piony * m }) >= MIN_POKRYCIE) lo = m; else hi = m; }
+    g.piony = Math.round(g.piony * lo * 1000) / 1000;
   }
   return g;
 }
@@ -348,14 +357,7 @@ export function ocenaZdjecia(src) {
 // ---------- automatyczne ustawienia ----------
 // src: zmniejszone zdjęcie (dłuższy bok ok. 500 px). Zwraca parametry; geometrię tylko, gdy zdjęcie ma wyraźne pionowe krawędzie.
 export function analiza(src) {
-  const g = pionyAuto(src);
-  // druga runda na wyprostowanym obrazie — filtr krawędzi zaniża duże kąty
-  if (g.obrot || g.piony) {
-    const r = pionyAuto(obrob(src, g, src.width, src.height));
-    g.obrot = Math.round(Math.max(-8, Math.min(8, g.obrot + r.obrot)) * 100) / 100;
-    g.piony = Math.round(Math.max(-0.3, Math.min(0.3, g.piony + r.piony)) * 1000) / 1000;
-  }
-  return { ...DOMYSLNE, ...kolorAuto(src), ...g };
+  return { ...DOMYSLNE, ...kolorAuto(src), ...autoWyrownanie(src) };
 }
 export function kolorAuto(src) {
   const d = src.data, n = src.width * src.height;
@@ -403,40 +405,92 @@ function rozmyj(a, W, H) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let i = -2; i <= 2; i++) s += k[i + 2] * a[y * W + Math.min(W - 1, Math.max(0, x + i))]; t[y * W + x] = s / 16; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let i = -2; i <= 2; i++) s += k[i + 2] * t[Math.min(H - 1, Math.max(0, y + i)) * W + x]; a[y * W + x] = s / 16; }
 }
-// prostowanie i piony z nachylenia pionowych krawędzi: kąt = a + b·(x − środek)
-export function pionyAuto(src) {
+// prostowanie i piony z punktu zbiegu pionowych krawędzi: każda krawędź bliska pionu to prosta, wszystkie pionowe
+// linie świata spotykają się w jednym punkcie (przy aparacie prosto — w nieskończoności). Ten punkt mówi o obu kątach:
+// kierunek od środka = przechył na boki (obrót), odległość = pochylenie w przód/tył (piony). Działa też, gdy pionowe
+// krawędzie są tylko z jednej strony zdjęcia i przy dużym pochyleniu (szeroki obiektyw skierowany w dół).
+function zbieg(src) {
   const W = src.width, H = src.height, d = src.data;
   const sz = new Float32Array(W * H);
   for (let q = 0; q < W * H; q++) sz[q] = 0.299 * d[q * 4] + 0.587 * d[q * 4 + 1] + 0.114 * d[q * 4 + 2];
   rozmyj(sz, W, H); rozmyj(sz, W, H); // schodki na krawędziach (JPEG, zmniejszanie) zamieniają się w gładkie skosy
-  const xs = [], ts = [], ws = [];
-  const tanMax = Math.tan((20 * Math.PI) / 180);
+  // gradient, potem tensor struktury uśredniony w okolicy (ok. 9 px): kierunek krawędzi z kilku pikseli naraz,
+  // a nie z jednego — po zmniejszeniu zdjęcia krawędź to schodki, które pojedynczo „udają” pion i zaniżają kąty
+  const GX = new Float32Array(W * H), GY = new Float32Array(W * H), Jxx = new Float32Array(W * H), Jxy = new Float32Array(W * H), Jyy = new Float32Array(W * H);
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const q = y * W + x;
     const gx = (sz[q - W + 1] + 2 * sz[q + 1] + sz[q + W + 1]) - (sz[q - W - 1] + 2 * sz[q - 1] + sz[q + W - 1]);
     const gy = (sz[q + W - 1] + 2 * sz[q + W] + sz[q + W + 1]) - (sz[q - W - 1] + 2 * sz[q - W] + sz[q - W + 1]);
-    const m = Math.hypot(gx, gy);
-    if (m < 120 || Math.abs(gy) > Math.abs(gx) * tanMax) continue;
-    // nachylenie krawędzi od pionu (dodatnie = góra krawędzi w prawo)
-    xs.push(x - W / 2); ts.push(-Math.atan(gy / gx)); ws.push(m);
+    GX[q] = gx; GY[q] = gy; Jxx[q] = gx * gx; Jxy[q] = gx * gy; Jyy[q] = gy * gy;
   }
-  const brak = { obrot: 0, piony: 0 };
-  if (xs.length < 0.004 * W * H || xs.length < 60) return brak;
-  let uzyj = new Uint8Array(xs.length).fill(1), a = 0, b = 0, zB = true;
-  for (let it = 0; it < 6; it++) {
-    let S = 0, Sx = 0, St = 0, Sxx = 0, Sxt = 0;
-    for (let i = 0; i < xs.length; i++) if (uzyj[i]) { const w = ws[i]; S += w; Sx += w * xs[i]; St += w * ts[i]; Sxx += w * xs[i] * xs[i]; Sxt += w * xs[i] * ts[i]; }
+  for (let i = 0; i < 4; i++) { rozmyj(Jxx, W, H); rozmyj(Jxy, W, H); rozmyj(Jyy, W, H); }
+  const L = [], tanMax = Math.tan((25 * Math.PI) / 180);
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+    const q = y * W + x, m = Math.hypot(GX[q], GY[q]);
+    if (m < 120) continue;
+    const t = 0.5 * Math.atan2(2 * Jxy[q], Jxx[q] - Jyy[q]), nx = Math.cos(t), ny = Math.sin(t);
+    if (Math.abs(ny) > Math.abs(nx) * tanMax) continue;
+    // prosta krawędzi: normalna (nx, ny), punkt (u, v) od środka zdjęcia, w jednostkach wysokości
+    L.push(nx, ny, (x + 0.5 - W / 2) / H, (y + 0.5 - H / 2) / H, m);
+  }
+  const n = L.length / 5, brak = null;
+  if (n < 0.004 * W * H || n < 60) return brak;
+  const wsp = new Float64Array(n).fill(1), r = new Float64Array(n);
+  let V = [0, 1, 0];
+  for (let it = 0; it < 10; it++) {
+    // punkt zbiegu V (jednorodny) minimalizuje Σ w·(l·V)², l = (nx, ny, −(nx·u + ny·v)) → najmniejszy wektor własny
+    const M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let S = 0;
+    for (let i = 0; i < n; i++) {
+      const w = wsp[i] * L[i * 5 + 4]; if (!w) continue;
+      const a = L[i * 5], b = L[i * 5 + 1], c = -(a * L[i * 5 + 2] + b * L[i * 5 + 3]);
+      M[0] += w * a * a; M[1] += w * a * b; M[2] += w * a * c; M[4] += w * b * b; M[5] += w * b * c; M[8] += w * c * c; S += w;
+    }
     if (!S) return brak;
-    const vx = Sxx / S - (Sx / S) ** 2;
-    zB = Math.sqrt(Math.max(0, vx)) > 0.15 * W; // piony tylko, gdy krawędzie są po obu stronach
-    if (zB) { b = (Sxt / S - (Sx / S) * (St / S)) / vx; a = St / S - b * (Sx / S); } else { b = 0; a = St / S; }
-    let Sr = 0; for (let i = 0; i < xs.length; i++) if (uzyj[i]) { const r = ts[i] - a - b * xs[i]; Sr += ws[i] * r * r; }
-    const prog = Math.max((1.2 * Math.PI) / 180, 2 * Math.sqrt(Sr / S));
-    for (let i = 0; i < xs.length; i++) uzyj[i] = Math.abs(ts[i] - a - b * xs[i]) < prog ? 1 : 0;
+    M[0] += 0.03 * S; // słabe założenie: aparat raczej nieprzechylony na boki (rozstrzyga, gdy krawędzie są prawie równoległe)
+    M[3] = M[1]; M[6] = M[2]; M[7] = M[5];
+    V = najmniejszyWektor(M);
+    // reszta = sinus kąta między krawędzią a kierunkiem do punktu zbiegu; odrzucamy krawędzie, które nie są pionami
+    let Sr = 0, Sw = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = V[0] - V[2] * L[i * 5 + 2], dy = V[1] - V[2] * L[i * 5 + 3];
+      r[i] = Math.abs(L[i * 5] * dx + L[i * 5 + 1] * dy) / (Math.hypot(dx, dy) || 1e-9);
+      if (wsp[i]) { Sr += L[i * 5 + 4] * r[i] * r[i]; Sw += L[i * 5 + 4]; }
+    }
+    const prog = Math.max(Math.sin((1.2 * Math.PI) / 180), 2 * Math.sqrt(Sr / Sw));
+    for (let i = 0; i < n; i++) {
+      const dx = V[0] - V[2] * L[i * 5 + 2], dy = V[1] - V[2] * L[i * 5 + 3];
+      wsp[i] = r[i] < prog ? 1 / Math.max(1e-6, dx * dx + dy * dy) : 0; // waga ~ kąt, nie odległość od punktu zbiegu
+    }
   }
-  let zostalo = 0; for (const u of uzyj) zostalo += u;
+  let zostalo = 0; for (const w of wsp) if (w) zostalo++;
   if (zostalo < 40) return brak;
-  const obrot = Math.max(-8, Math.min(8, (a * 180) / Math.PI));
-  const piony = zB ? Math.max(-0.3, Math.min(0.3, b * H)) : 0;
-  return { obrot: Math.abs(obrot) < 0.15 ? 0 : Math.round(obrot * 100) / 100, piony: Math.abs(piony) < 0.006 ? 0 : Math.round(piony * 1000) / 1000 };
+  // z powrotem do pikseli zdjęcia (współrzędne jednorodne)
+  return [V[0] * H + V[2] * W / 2, V[1] * H + V[2] * H / 2, V[2]];
+}
+// punkt zbiegu (piksele, jednorodnie) → obrót i piony; null, gdy niewiarygodny
+function zbiegNaParametry(P, W, H) {
+  let V = [(P[0] - P[2] * W / 2) / H, (P[1] - P[2] * H / 2) / H, P[2]];
+  if (V[1] < 0) V = V.map((x) => -x);
+  // obrót sprowadza punkt zbiegu na pionową oś przez środek; D = jego odległość od środka (dodatnia = nad zdjęciem)
+  const a = Math.atan2(V[0], V[1]), D = Math.abs(V[2]) > 1e-12 ? -(Math.sin(a) * V[0] + Math.cos(a) * V[1]) / V[2] : Infinity;
+  // niewiarygodne: przechył ponad 10° albo punkt zbiegu tuż przy zdjęciu (np. zrzut ekranu z odręcznymi kreskami)
+  if (Math.abs(a) > (10 * Math.PI) / 180 || Math.abs(D) < 1) return null;
+  return { obrot: Math.max(-8, Math.min(8, (a * 180) / Math.PI)), piony: Math.max(-0.8, Math.min(0.8, 1 / (D + 0.5))) }; // D = H/p − H/2
+}
+const zaokr = (g) => ({ obrot: Math.abs(g.obrot) < 0.15 ? 0 : Math.round(g.obrot * 100) / 100, piony: Math.abs(g.piony) < 0.006 ? 0 : Math.round(g.piony * 1000) / 1000 });
+export function pionyAuto(src) {
+  const P = zbieg(src), g = P && zbiegNaParametry(P, src.width, src.height);
+  return g ? zaokr(g) : { obrot: 0, piony: 0 };
+}
+// wektor własny najmniejszej wartości własnej macierzy symetrycznej 3×3 (odwrotna iteracja potęgowa)
+function najmniejszyWektor(M) {
+  const A = M.slice(), e = (A[0] + A[4] + A[8]) * 1e-9;
+  A[0] += e; A[4] += e; A[8] += e;
+  const I = odwroc(A); let x = [0.3, 1, 0.2];
+  for (let k = 0; k < 40; k++) {
+    const y = [I[0] * x[0] + I[1] * x[1] + I[2] * x[2], I[3] * x[0] + I[4] * x[1] + I[5] * x[2], I[6] * x[0] + I[7] * x[1] + I[8] * x[2]];
+    const nn = Math.hypot(y[0], y[1], y[2]); x = [y[0] / nn, y[1] / nn, y[2] / nn];
+  }
+  return x;
 }
