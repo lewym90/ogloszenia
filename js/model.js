@@ -326,7 +326,256 @@ const miejsce = (o) => {
   return czesci.join(', ');
 };
 
-// ---------- tytuł ----------
+// ---------- porządkowanie wpisów z pól: literówki, interpunkcja, puste słowa ----------
+// Słownik słów, które często pojawiają się w ogłoszeniach. Wyraz spoza słownika, który różni się
+// od słowa ze słownika tylko ogonkami albo jedną–dwiema literami, jest poprawiany (bez zgadywania:
+// tylko gdy kandydat jest jeden). Nazwy własne w środku zdania (wielka litera) zostają bez zmian.
+export const SLOWNIK = ['zalew', 'stacja', 'metro', 'uniwersytet', 'kościół', 'piekarnia', 'plaża', 'jezioro', 'ścieżka', 'droga', 'pętla', 'kino', 'teatr', 'biblioteka', 'targ', 'poczta', 'bank',
+  'bezpośrednim', 'bezpośredniej', 'bezpośrednio', 'bezpośredni', 'bezpośrednie', 'sąsiedztwie', 'sąsiedztwo', 'sąsiedztwa',
+  'okolicy', 'okolica', 'okolice', 'pobliżu', 'niedaleko', 'blisko', 'odległości', 'spacerem', 'pieszo', 'rowerem', 'samochodem', 'komunikacją',
+  'przedszkole', 'przedszkola', 'przedszkolem', 'żłobek', 'żłobka', 'szkoła', 'szkoły', 'szkole', 'podstawowa', 'podstawowej', 'uczelnia', 'uczelni',
+  'sklepy', 'sklep', 'sklepów', 'sklepami', 'liczne', 'licznymi', 'supermarket', 'market', 'galeria', 'galerii', 'handlowa', 'handlowe', 'apteka', 'apteki',
+  'przychodnia', 'przychodni', 'szpital', 'restauracje', 'restauracja', 'kawiarnie', 'kawiarnia', 'siłownia', 'siłowni', 'basen', 'boisko', 'boiska',
+  'przystanek', 'przystanki', 'przystanku', 'tramwajowy', 'tramwajowe', 'tramwaj', 'tramwaju', 'autobusowy', 'autobusowe', 'autobus', 'autobusu', 'kolej',
+  'dworzec', 'dworca', 'lotnisko', 'lotniska', 'obwodnica', 'obwodnicy', 'autostrada', 'autostrady', 'centrum', 'centrów', 'rynek', 'rynku',
+  'park', 'parku', 'parki', 'zieleń', 'zieleni', 'zielona', 'zielone', 'zielony', 'las', 'lasu', 'rzeka', 'rzeki', 'bulwary', 'bulwarów', 'skwer',
+  'plac', 'placu', 'zabaw', 'dzieci', 'dziecka', 'dla', 'rodziny', 'rodzin', 'studentów', 'studenta', 'pary', 'singla', 'osoby', 'pracującej',
+  'mieszkanie', 'mieszkania', 'mieszkaniu', 'budynek', 'budynku', 'budynki', 'osiedle', 'osiedla', 'osiedlu', 'strzeżone', 'strzeżonym', 'zamknięte',
+  'zamkniętym', 'monitorowane', 'monitoring', 'ochrona', 'recepcja', 'winda', 'windy', 'windą', 'klatka', 'klatce', 'schodowa', 'schodowej',
+  'piętro', 'piętrze', 'parter', 'parterze', 'poddasze', 'poddaszu', 'kondygnacja', 'kondygnacji', 'kamienica', 'kamienicy', 'apartamentowiec',
+  'apartamentowcu', 'blok', 'bloku', 'balkon', 'balkonu', 'balkonem', 'loggia', 'loggii', 'taras', 'tarasu', 'tarasem', 'ogródek', 'ogródka', 'ogród',
+  'ogrodu', 'ogrodem', 'działka', 'działki', 'działce', 'garaż', 'garażu', 'garażem', 'podziemny', 'podziemnym', 'parking', 'parkingu', 'miejsce',
+  'miejsca', 'postojowe', 'postojowego', 'komórka', 'komórki', 'lokatorska', 'piwnica', 'piwnicy', 'rowerownia', 'wózkownia',
+  'kuchnia', 'kuchni', 'kuchenny', 'kuchennym', 'aneks', 'aneksem', 'salon', 'salonu', 'salonie', 'sypialnia', 'sypialni', 'sypialnie', 'pokój',
+  'pokoju', 'pokoje', 'pokoi', 'gabinet', 'gabinetu', 'łazienka', 'łazienki', 'łazience', 'przedpokój', 'przedpokoju', 'garderoba', 'garderobie',
+  'spiżarnia', 'pralnia', 'wnętrze', 'wnętrza', 'wnętrzu', 'jasne', 'jasny', 'jasna', 'przestronne', 'przestronny', 'przestronna', 'słoneczne',
+  'słoneczny', 'słoneczna', 'ciche', 'cichy', 'cicha', 'cicho', 'spokojna', 'spokojnej', 'spokojne', 'spokojny', 'ustawne', 'ustawny', 'funkcjonalny',
+  'funkcjonalne', 'wysokie', 'wysokim', 'sufity', 'sufitami', 'okna', 'okno', 'oknami', 'oknem', 'widok', 'widokiem', 'podwórze', 'podwórza',
+  'podwórko', 'ulica', 'ulicy', 'ulicę', 'ruchliwa', 'ruchliwej', 'hałas', 'remont', 'remontu', 'remoncie', 'wyremontowane', 'odświeżenia',
+  'wykończenia', 'wykończone', 'wykończony', 'standard', 'standardzie', 'materiały', 'materiałów', 'materiałach', 'jakość', 'jakości', 'meble', 'mebli',
+  'umeblowane', 'wyposażone', 'wyposażenie', 'wyposażenia', 'zabudowa', 'zabudowy', 'zabudowie', 'szafy', 'szafa', 'wnękowe', 'wnękowa', 'klimatyzacja',
+  'klimatyzacji', 'ogrzewanie', 'ogrzewania', 'podłogowe', 'podłogowym', 'ogrzewaniem', 'miejskie', 'gazowe', 'kominek', 'kominkiem', 'rolety',
+  'zewnętrzne', 'drzwi', 'antywłamaniowe', 'domofon', 'wideodomofon', 'światłowód', 'internet', 'telewizor', 'lodówka', 'zmywarka', 'piekarnik',
+  'płyta', 'indukcyjna', 'mikrofalówka', 'pralka', 'suszarka', 'prysznic', 'prysznicem', 'wanna', 'wanną', 'liczniki', 'liczników', 'licznika',
+  'wymienione', 'wymieniona', 'wymieniony', 'nowe', 'nowa', 'nowy', 'nowym', 'nowej', 'stary', 'stare', 'stara', 'oddzielne', 'osobne',
+  'osobna', 'osobny', 'nieprzechodnie', 'przechodni', 'przechodnie', 'właściciel', 'właściciela', 'zwierzęta', 'zwierząt', 'możliwość', 'możliwości',
+  'dostępne', 'dostępny', 'dostępna', 'minut', 'minuty', 'minutę', 'kilka', 'kilku', 'kilkanaście', 'również', 'także', 'bardzo', 'dobrze', 'dobra',
+  'dobry', 'dobre', 'skomunikowane', 'skomunikowany', 'dojazd', 'dojazdu', 'dojście', 'wyjście', 'wyjściem', 'wejście', 'wejściem', 'zachód',
+  'wschód', 'południe', 'północ', 'zachodnią', 'wschodnią', 'południową', 'północną', 'zachodniej', 'wschodniej', 'południowej', 'północnej',
+  'stronę', 'strony', 'stronie', 'mniej', 'więcej', 'spółdzielnia', 'spółdzielni', 'wspólnota', 'wspólnoty', 'czynsz', 'czynszu', 'opłaty', 'opłat',
+  'zaległości', 'fundusz', 'remontowy', 'zaliczki', 'wodę', 'woda', 'ścieki', 'śmieci', 'wywóz', 'utrzymanie', 'części', 'wspólnych'];
+
+const POLSKIE = 'ąćęłńóśźż', LACINSKIE = 'acelnoszz';
+const bezOgonkow = (s) => String(s).toLowerCase().replace(/[ąćęłńóśźż]/g, (c) => LACINSKIE[POLSKIE.indexOf(c)]);
+const SLOWNIK_SET = new Set(SLOWNIK);
+const SLOWNIK_BEZ = SLOWNIK.map((w) => [bezOgonkow(w), w]);
+function odleglosc(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return d[b.length];
+}
+function poprawSlowo(w) {
+  const male = w.toLowerCase();
+  if (SLOWNIK_SET.has(male)) return w;
+  const bez = bezOgonkow(male);
+  // jedna litera różnicy tylko w dłuższych słowach i nigdy w końcówce (sklepu ≠ sklepy)
+  const prog = male.length >= 6 ? 1 : 0;
+  let najlepsze = [], min = 99;
+  for (const [b, s] of SLOWNIK_BEZ) {
+    if (Math.abs(b.length - bez.length) > prog) continue;
+    const d = b === bez ? 0 : prog && b.slice(-2) === bez.slice(-2) ? odleglosc(bez, b) : 99;
+    if (d > prog) continue;
+    if (d < min) { min = d; najlepsze = [s]; } else if (d === min && !najlepsze.includes(s)) najlepsze.push(s);
+  }
+  if (najlepsze.length !== 1) return w;
+  const s = najlepsze[0];
+  return w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase() ? s[0].toUpperCase() + s.slice(1) : s;
+}
+const LITERY = /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g;
+// literówki, wielkie litery, wykrzykniki, spacje i przecinki — tekst jak spod ręki porządnego redaktora
+export function oczysc(s) {
+  let t = String(s || '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/!+/g, '.').replace(/\s+([,.;:])/g, '$1').replace(/([,;:])(?=\S)/g, '$1 ').replace(/[,;:\s]+$/, '').replace(/\.{2,}$/, '.');
+  t = t.replace(LITERY, (w, i) => {
+    if (w.length >= 5 && w === w.toUpperCase()) w = w.toLowerCase();
+    const poczatek = i === 0 || /[.?]\s*$/.test(t.slice(0, i));
+    if (!poczatek && w[0] !== w[0].toLowerCase()) return w;
+    return poprawSlowo(w);
+  });
+  return t;
+}
+const pierwszaWielka = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+const pierwszaMala = (s) => (s && s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s || '');
+// nazwa miejsca: małą literą tylko zwykłe słowo (przystanek, szkoła), nazwy własne (Biedronka, Lidl) zostają
+const malaPospolita = (s) => { const m = pierwszaMala(s); return SLOWNIK_SET.has((m.split(/[\s,]/)[0] || '').toLowerCase()) ? m : s; };
+const kropka = (s) => { s = String(s || '').trim().replace(/[,;:]+$/, ''); if (!s) return ''; return /[.?…]$/.test(s) ? s : `${s}.`; };
+const zdanieZ = (s) => kropka(pierwszaWielka(s));
+const wyliczenie = (L) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} i ${L[L.length - 1]}` : L.join(''));
+const pusteFrazy = () => PUSTE_SLOWA.slice(0, -2).map((x) => x.r);
+// atut wpisany jako lista po przecinku: bez pustych słów i bez tego, co ogłoszenie już mówi faktami
+function atutCzysty(tekst, juz) {
+  const czesci = oczysc(tekst).replace(/[.]$/, '').split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
+  const zostaja = czesci.filter((c) => !pusteFrazy().some((r) => r.test(c)) && !juz.some((r) => r.test(c)));
+  return zostaja.length ? zdanieZ(zostaja.join(', ')) : '';
+}
+
+// ---------- odmiana i miejsca ----------
+const MIASTA = { 'Kraków': 'w Krakowie', 'Lublin': 'w Lublinie', 'Warszawa': 'w Warszawie', 'Wieliczka': 'w Wieliczce', 'Skawina': 'w Skawinie',
+  'Niepołomice': 'w Niepołomicach', 'Zabierzów': 'w Zabierzowie', 'Zielonki': 'w Zielonkach', 'Michałowice': 'w Michałowicach', 'Mogilany': 'w Mogilanach',
+  'Myślenice': 'w Myślenicach', 'Bochnia': 'w Bochni', 'Tarnów': 'w Tarnowie', 'Nowy Sącz': 'w Nowym Sączu', 'Zakopane': 'w Zakopanem',
+  'Oświęcim': 'w Oświęcimiu', 'Chrzanów': 'w Chrzanowie', 'Olkusz': 'w Olkuszu', 'Liszki': 'w Liszkach', 'Krzeszowice': 'w Krzeszowicach',
+  'Świątniki Górne': 'w Świątnikach Górnych', 'Kocmyrzów': 'w Kocmyrzowie', 'Świdnik': 'w Świdniku', 'Puławy': 'w Puławach', 'Chełm': 'w Chełmie',
+  'Zamość': 'w Zamościu', 'Łęczna': 'w Łęcznej', 'Katowice': 'w Katowicach', 'Wrocław': 'we Wrocławiu', 'Gdańsk': 'w Gdańsku', 'Poznań': 'w Poznaniu',
+  'Łódź': 'w Łodzi' };
+function gdzieZdanie(o) {
+  const m = o.miasto ? String(o.miasto).trim() : '';
+  const d = o.dzielnica ? String(o.dzielnica).trim() : '';
+  const cz = [];
+  if (m) cz.push(MIASTA[m] || `w miejscowości ${m}`);
+  if (d) cz.push(/^os(\.|iedl)/i.test(d) ? d : `w dzielnicy ${d}`);
+  return cz.join(', ');
+}
+const odmiana = (n, a, b, c) => { n = Math.abs(Number(n)); if (n === 1) return a; const r10 = n % 10, r100 = n % 100; return r10 >= 2 && r10 <= 4 && (r100 < 12 || r100 > 14) ? b : c; };
+const POKOJOWE = { 1: 'jednopokojowe', 2: 'dwupokojowe', 3: 'trzypokojowe', 4: 'czteropokojowe', 5: 'pięciopokojowe', 6: 'sześciopokojowe' };
+const LICZEBNIK = { 2: 'oba', 3: 'wszystkie trzy', 4: 'wszystkie cztery' };
+// rzeczownik w zdaniu: [w ogłoszeniu, podmiot, rodzaj gramatyczny, „w …”]
+function rzecz(o) {
+  const r = o.rodzaj;
+  if (r === 'mieszkanie') {
+    const n = Number(o.pokoje);
+    const lead = n === 1 ? 'kawalerka' : POKOJOWE[n] ? `${POKOJOWE[n]} mieszkanie` : o.pokoje ? `mieszkanie ${o.pokoje}-pokojowe` : 'mieszkanie';
+    return [lead, 'Mieszkanie', 'n', 'W mieszkaniu'];
+  }
+  return { dom: ['dom', 'Dom', 'm', 'W domu'], lokal: ['lokal użytkowy', 'Lokal', 'm', 'W lokalu'], dzialka: ['działka', 'Działka', 'f', ''],
+    pokoj: ['pokój', 'Pokój', 'm', ''], garaz: ['garaż lub miejsce postojowe', 'Garaż', 'm', ''] }[r] || ['nieruchomość', 'Nieruchomość', 'f', ''];
+}
+const ROD = (g, n, m, f) => (g === 'm' ? m : g === 'f' ? f : n);
+const BUD_MIEJSC = { blok: 'w bloku', kamienica: 'w kamienicy', apartamentowiec: 'w apartamentowcu', biurowiec: 'w budynku usługowym' };
+const DOM_TYP = { wolnostojacy: 'wolnostojący', szeregowiec: 'w zabudowie szeregowej', blizniak: 'w zabudowie bliźniaczej' };
+function naPietrze(o) {
+  const p = Number(o.pietro);
+  return p === 0 ? 'na parterze' : p < 0 ? 'w suterenie' : `na ${o.pietro}.${nbsp}piętrze`;
+}
+const PARK_MIEJSCE = { podziemny: 'miejsce w garażu podziemnym', naziemny: 'przypisane miejsce naziemne', garaz: 'garaż' };
+function parkingFraza(o, najem) {
+  const baza = PARK_MIEJSCE[o.parking];
+  if (!baza) return '';
+  const cena = podane(o.parkingCena) ? Number(o.parkingCena) : null;
+  const w = o.parkingWarunek;
+  if (w === 'w_cenie') return `${baza} w${nbsp}cenie`;
+  if (w === 'doplata') return cena ? `${baza} za dopłatą ${zl(cena)}${najem ? '/mies.' : ''}` : `${baza} za dopłatą`;
+  if (w === 'osobno') return cena ? `${baza} do kupienia osobno za ${zl(cena)}` : `${baza} do kupienia osobno`;
+  if (w === 'wynajem') return cena ? `${baza} do wynajęcia za ${zl(cena)}/mies.` : `${baza} do wynajęcia`;
+  if (cena === null) return baza;
+  return cena === 0 ? `${baza} w${nbsp}cenie` : `${baza} za dopłatą ${zl(cena)}${najem ? '/mies.' : ''}`;
+}
+const KIERUNKI = [['wschód', 'rano'], ['południe', 'w ciągu dnia'], ['zachód', 'po południu']];
+const POKOJ_TYP = /^(salon|sypialnia|pokój|gabinet)/i;
+
+// ---------- koszty i warunki: każda kwota, kto płaci i ile razem — bez niespodzianek ----------
+const RACHUNKI = [['prad', 'prąd'], ['gaz', 'gaz'], ['internet', 'internet']];
+const podane = (v) => v !== undefined && v !== null && v !== '';
+export function koszty(o) {
+  const najem = o.transakcja === 'najem';
+  const k = [];
+  const czynsz = podane(o.czynsz);
+  if (o.cena) {
+    if (najem) {
+      let t = `Najem: ${zl(o.cena)}/mies.${o.cenaNeg ? ' (do negocjacji)' : ''}`;
+      if (czynsz) t += o.czynszKto === 'w_cenie' ? `, czynsz administracyjny wliczony${wg(o, 'czynsz')}` : ` + czynsz administracyjny ${zl(o.czynsz)}/mies.${wg(o, 'czynsz')}`;
+      k.push(t);
+    } else {
+      k.push(`Cena: ${zl(o.cena)}${o.pow ? ` (${zl(Number(o.cena) / Number(o.pow))}/m²)` : ''}${o.cenaNeg ? ', do negocjacji' : ''}`);
+    }
+  }
+  if (czynsz && (!najem || !o.cena)) {
+    const obej = !najem && o.czynszObejmuje ? `, obejmuje: ${oczysc(o.czynszObejmuje).replace(/\.$/, '')}` : '';
+    k.push(`Czynsz administracyjny: ${zl(o.czynsz)}/mies.${wg(o, 'czynsz')}${obej}`);
+  }
+  let razem = najem && o.cena ? Number(o.cena) : null;
+  if (razem !== null && czynsz && o.czynszKto !== 'w_cenie') razem += Number(o.czynsz);
+  const wTym = [], ponad = [];
+  if (najem) {
+    for (const [klucz, nazwa] of RACHUNKI) {
+      const v = o[klucz], kw = o[`${klucz}Kwota`];
+      if (v === 'licznik') ponad.push(`${nazwa} według licznika`);
+      else if (v === 'najemca') ponad.push(`${nazwa} we własnym zakresie`);
+      else if (v === 'w_cenie') wTym.push(nazwa);
+      else if (v === 'ryczalt' || v === 'oplata') {
+        const co = v === 'ryczalt' ? 'ryczałt' : 'dopłata';
+        if (kw) { wTym.push(`${co} za ${nazwa} ${zl(kw)}`); if (razem !== null) razem += Number(kw); } else ponad.push(`${nazwa} (${co})`);
+      }
+    }
+  }
+  if (o.media && !(najem && (o.prad || o.gaz))) {
+    if (najem && razem !== null) ponad.push(`media, średnio ok. ${zl(o.media)}`);
+    else k.push(`Media: średnio ok. ${zl(o.media)}/mies.${wg(o, 'media')}`);
+  }
+  if (razem !== null) k.push(`Razem co miesiąc: ${zl(razem)}${wTym.length ? ` (w tym ${wyliczenie(wTym)})` : ''}${ponad.length ? ` + ${wyliczenie(ponad)}` : ''}`);
+  if (najem && o.kaucja) k.push(`Kaucja: ${zl(o.kaucja)} (zwrotna)`);
+  if (o.prowizjaKl === 'brak') k.push(`Prowizja: ${najem ? 'najemca' : 'kupujący'} nie płaci`);
+  else if (prowizjaKlienta(o)) k.push(`Prowizja biura: ${o.transakcja === 'najem' && o.prowizjaKlCzynsz ? `${zl(o.cena)} (równowartość miesięcznego czynszu najmu)` : prowizjaKlienta(o)}`);
+  const prow = o.prowizjaKl === 'brak' ? 0 : o.prowizjaKl === 'tak' && o.prowizjaKlCzynsz && o.cena ? Number(o.cena) : null;
+  if (razem !== null && prow !== null) {
+    const co = ['pierwszy miesiąc', o.kaucja ? 'kaucja' : '', prow ? 'prowizja' : ''].filter(Boolean);
+    k.push(`Na start: ${zl(razem + Number(o.kaucja || 0) + prow)} (${wyliczenie(co)})`);
+  }
+  return k;
+}
+export function warunki(o) {
+  if (o.transakcja !== 'najem') return [];
+  const w = [];
+  const u = { okazjonalny: 'najem okazjonalny', zwykly: 'umowa najmu', instytucjonalny: 'najem instytucjonalny' }[o.umowaNajmu];
+  if (u) w.push(`${u}${o.minOkres ? ` na minimum ${o.minOkres}${nbsp}mies.` : ''}`);
+  else if (o.minOkres) w.push(`minimum ${o.minOkres}${nbsp}mies.`);
+  const z = { tak: 'zwierzęta mile widziane', nie: 'bez zwierząt', uzgodnienie: 'zwierzęta do uzgodnienia' }[o.zwierzeta];
+  if (z) w.push(z);
+  return w;
+}
+// blok faktów na końcu ogłoszenia: krótko, „etykieta: wartość”
+export function fakty(o) {
+  const najem = o.transakcja === 'najem';
+  const f = koszty(o);
+  const park = parkingFraza(o, najem);
+  if (park) f.push(`Parking: ${park}`);
+  else if (o.parking === 'ulica') f.push('Parking: ogólnodostępny, bez przypisanego miejsca');
+  const wa = warunki(o);
+  if (wa.length) f.push(`Warunki: ${wa.join(' · ')}`);
+  if (o.dostepneOd) f.push(`Dostępne od: ${dataSlownie(o.dostepneOd)}`);
+  const lok = [];
+  if (o.pow) lok.push(`${m2(o.pow)}${wg(o, 'pow')}`);
+  if (o.pokoje) lok.push(`${o.pokoje} ${pokojeSlowo(o.pokoje)}`);
+  const pt = pietroTekst(o);
+  if (pt) lok.push(`piętro ${Number(o.pietro) === 0 ? 'parter' : Number(o.pietro) < 0 ? 'suterena' : o.pietro}${o.pieter ? ` z${nbsp}${o.pieter}` : ''}${o.winda === 'tak' ? ', winda' : o.winda === 'nie' ? ', bez windy' : ''}`);
+  if (o.balkon && o.balkon !== 'brak') lok.push(`${wybor('balkon', o.balkon).toLowerCase()}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
+  if (o.piwnica && o.piwnica !== 'brak') lok.push(wybor('piwnica', o.piwnica).toLowerCase());
+  if (lok.length) f.push(`Powierzchnia: ${lok.join(' · ')}`);
+  if (o.dzialkaPow) f.push(`Działka: ${m2(o.dzialkaPow)}${wg(o, 'dzialkaPow')}`);
+  const bud = [wybor('material', o.material), wybor('technologia', o.technologia)].filter(Boolean).join(', ').toLowerCase();
+  const b2 = [bud, o.rok ? `${o.rok}${nbsp}r.${wg(o, 'rok')}` : ''].filter(Boolean).join(', ');
+  const bl = [b2, znane(o.ogrzewanie) ? `ogrzewanie ${wybor('ogrzewanie', o.ogrzewanie).toLowerCase()}${wg(o, 'ogrzewanie')}` : ''].filter(Boolean);
+  if (bl.length) f.push(`Budynek: ${bl.join(' · ')}`);
+  if (!najem && o.wlasnosc) f.push(`Forma własności: ${wybor('wlasnosc', o.wlasnosc).toLowerCase()}${wg(o, 'wlasnosc')}`);
+  if (o.swiad === 'tak') {
+    const e = [];
+    if (o.eu !== undefined) e.push(`EU ${liczba(o.eu)} kWh/(m²·rok)`);
+    if (o.ek !== undefined) e.push(`EK ${liczba(o.ek)} kWh/(m²·rok)`);
+    if (o.ep !== undefined) e.push(`EP ${liczba(o.ep)} kWh/(m²·rok)`);
+    if (o.oze !== undefined) e.push(`udział OZE ${liczba(o.oze)}%`);
+    if (o.co2 !== undefined) e.push(`emisja CO₂ ${liczba(o.co2, 4)} t CO₂/(m²·rok)`);
+    if (e.length) f.push(`Świadectwo energetyczne: ${e.join('; ')}`);
+  } else if (o.swiad === 'nie') f.push('Świadectwo energetyczne: w przygotowaniu');
+  return f;
+}
+
+// ---------- tytuł i wstęp ----------
 export function tytul(o) {
   if (o.tytul && o.tytul.trim()) return o.tytul.trim();
   const cz = [];
@@ -338,195 +587,133 @@ export function tytul(o) {
   else if (o.miasto) cz.push(o.miasto);
   let t = cz.join(', ');
   const dodatki = [];
-  if (o.nieprzechodnie && Number(o.pokoje) > 1) dodatki.push('pokoje nieprzechodnie');
   if (o.balkon && o.balkon !== 'brak') dodatki.push(`${wybor('balkon', o.balkon).toLowerCase()}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
   if (['podziemny', 'garaz'].includes(o.parking)) dodatki.push(o.parking === 'podziemny' ? 'garaż podziemny' : 'garaż');
+  if (o.nieprzechodnie && Number(o.pokoje) > 1) dodatki.push('pokoje nieprzechodnie');
+  if (o.wyp && o.wyp.klima) dodatki.push('klimatyzacja');
   if (dodatki.length) t += ` — ${dodatki.slice(0, 2).join(', ')}`;
   return t;
 }
-
-// ---------- wstęp złożony z faktów ----------
+const STAN_ZDANIE = { odswiezenie: 'do odświeżenia', remont: 'do remontu', wykonczenie: 'w stanie deweloperskim' };
 export function wstepAuto(o) {
   const najem = o.transakcja === 'najem';
-  const gdzie = miejsce(o);
-  const l1 = `${najem ? 'Do wynajęcia' : 'Na sprzedaż'} ${rodzajFraza(o)}${o.pow ? `, ${m2(o.pow)}` : ''}${gdzie ? ` — ${gdzie}` : ''}.`;
-  // najmocniejsze fakty, bez powtarzania listy „W skrócie”
-  const at = [];
-  if (o.nieprzechodnie && Number(o.pokoje) > 1) at.push('wszystkie pokoje nieprzechodnie');
-  if (o.balkon && o.balkon !== 'brak') at.push(`${wybor('balkon', o.balkon).toLowerCase()}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
-  if (o.ekspozycja) at.push(`okna na ${o.ekspozycja}`);
-  if (o.wyp && o.wyp.klima) at.push('klimatyzacja');
-  if (o.parking === 'podziemny') at.push('miejsce w garażu podziemnym');
-  else if (o.parking === 'garaz') at.push('garaż');
+  const [lead, podmiot, g] = rzecz(o);
+  const gdzie = gdzieZdanie(o);
+  const z = [`${najem ? 'Do wynajęcia' : 'Na sprzedaż'} ${lead}${o.pow ? ` o powierzchni ${m2(o.pow)}` : ''}${gdzie ? ` ${gdzie}` : ''}.`];
+  const rok = o.rok ? ` z${nbsp}${o.rok}${nbsp}roku` : '';
+  const winda = o.winda === 'tak' ? ', z windą' : o.winda === 'nie' ? ', bez windy' : '';
+  if (podane(o.pietro) && o.rodzaj !== 'dom') {
+    const bud = BUD_MIEJSC[o.material] || (rok ? 'w budynku' : '');
+    z.push(`${podmiot} jest ${naPietrze(o)}${bud ? ` ${bud}${rok}` : ''}${winda}.`);
+  } else if (o.rodzaj === 'dom' && (DOM_TYP[o.material] || rok)) {
+    z.push(`Dom${DOM_TYP[o.material] ? ` ${DOM_TYP[o.material]}` : ''}${rok}.`);
+  } else if (rok) {
+    z.push(`${pierwszaWielka(wybor('material', o.material) || 'Budynek')}${rok}.`);
+  }
   const st = [];
-  if (najem && UMEBLOWANIE_ZDANIE[o.umeblowanie]) st.push(UMEBLOWANIE_ZDANIE[o.umeblowanie]);
-  if (znane(o.stan)) st.push(wybor('stan', o.stan).toLowerCase());
-  if (o.dostepneOd) st.push(`dostępne od ${dataSlownie(o.dostepneOd)}`);
-  return [l1, zdanie(at.slice(0, 4).join(', ')), zdanie(st.join(', '))].filter(Boolean).join(' ');
+  if (najem && o.umeblowanie && wybor('umeblowanie', o.umeblowanie)) {
+    st.push({ tak: ROD(g, 'umeblowane', 'umeblowany', 'umeblowana'), czesciowo: ROD(g, 'częściowo umeblowane', 'częściowo umeblowany', 'częściowo umeblowana'),
+      nie: ROD(g, 'nieumeblowane', 'nieumeblowany', 'nieumeblowana') }[o.umeblowanie]);
+  }
+  if (o.stan === 'gotowy') st.push(o.rodzaj === 'lokal' ? 'gotowy do użytkowania' : ROD(g, 'gotowe do zamieszkania', 'gotowy do zamieszkania', 'gotowa do zamieszkania'));
+  else if (STAN_ZDANIE[o.stan]) st.push(STAN_ZDANIE[o.stan]);
+  if (o.dostepneOd) st.push(`${ROD(g, 'dostępne', 'dostępny', 'dostępna')} od ${dataSlownie(o.dostepneOd)}`);
+  if (st.length) z.push(`${z.length > 1 && z[1].startsWith(podmiot) ? 'Jest' : `${podmiot} jest`} ${wyliczenie(st)}.`);
+  return z.join(' ');
 }
-const UMEBLOWANIE_ZDANIE = { tak: 'umeblowane', czesciowo: 'częściowo umeblowane', nie: 'nieumeblowane' };
 export const tytulAuto = (o) => tytul({ ...o, tytul: '' });
 
-// ---------- koszty: każda kwota, kto płaci i ile razem — bez niespodzianek ----------
-const RACHUNKI = [
-  ['prad', 'Prąd', 'prąd', { licznik: 'według licznika, płaci najemca', w_cenie: 'w cenie najmu' }],
-  ['gaz', 'Gaz', 'gaz', { licznik: 'według licznika, płaci najemca', w_cenie: 'w cenie najmu' }],
-  ['internet', 'Internet', 'internet', { najemca: 'najemca zakłada sam', w_cenie: 'w cenie najmu' }],
-];
-const podane = (v) => v !== undefined && v !== null && v !== '';
-const wyliczenie = (L) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} i ${L[L.length - 1]}` : L.join(''));
-export function koszty(o) {
+// ---------- opis pełny (Otodom, OLX, strona): proza o nieruchomości, na końcu fakty ----------
+export function akapity(o) {
   const najem = o.transakcja === 'najem';
-  const k = [];
-  if (o.cena) k.push(`${najem ? 'Najem' : 'Cena'}: ${zl(o.cena)}${najem ? '/mies.' : ''}${o.cenaNeg ? ' (do negocjacji)' : ''}`);
-  if (!najem && o.cena && o.pow) k.push(`Cena za m²: ${zl(Number(o.cena) / Number(o.pow))}`);
-  if (podane(o.czynsz)) {
-    // przy najmie wystarczy kwota i kto płaci — składniki opłat wspólnoty to sprawa właściciela
-    const obej = !najem && o.czynszObejmuje ? ` — obejmuje: ${o.czynszObejmuje.trim().replace(/\.$/, '')}` : '';
-    const kto = najem ? ({ najemca: ' (płaci najemca)', w_cenie: ` (wliczony w${nbsp}kwotę najmu)` }[o.czynszKto] || '') : '';
-    k.push(`Czynsz administracyjny: ${zl(o.czynsz)}/mies.${wg(o, 'czynsz')}${kto}${obej}`);
-  }
-  let razem = najem && o.cena ? Number(o.cena) : null;
-  if (razem !== null && podane(o.czynsz) && o.czynszKto !== 'w_cenie') razem += Number(o.czynsz);
-  const ponad = [];
-  if (najem) {
-    for (const [klucz, nazwa, maly, slowa] of RACHUNKI) {
-      const v = o[klucz];
-      if (slowa[v]) {
-        k.push(`${nazwa}: ${slowa[v]}`);
-        if (v === 'licznik') ponad.push(`${maly} według licznika`);
-        else if (v === 'najemca') ponad.push(`${maly} we własnym zakresie`);
-      } else if (v === 'ryczalt' || v === 'oplata') {
-        const kw = o[`${klucz}Kwota`], co = v === 'ryczalt' ? 'ryczałt' : 'dopłata';
-        k.push(kw ? `${nazwa}: ${co} ${zl(kw)}/mies.` : `${nazwa}: ${co}`);
-        if (kw && razem !== null) razem += Number(kw);
-        else if (!kw) ponad.push(`${maly} (${co})`);
-      }
-    }
-  }
-  if (o.media && !(najem && (o.prad || o.gaz))) {
-    k.push(`Media: średnio ok. ${zl(o.media)}/mies.${wg(o, 'media')}`);
-    if (najem) ponad.push(`media, średnio ok. ${zl(o.media)}`);
-  }
-  if (razem !== null) k.push(`Razem co miesiąc: ${zl(razem)}${ponad.length ? `, do tego ${wyliczenie(ponad)}` : ''}`);
-  if (najem && o.kaucja) k.push(`Kaucja: ${zl(o.kaucja)} (zwrotna)`);
-  if (o.prowizjaKl === 'brak') k.push(`${najem ? 'Najemca' : 'Kupujący'} nie płaci prowizji`);
-  if (prowizjaKlienta(o)) k.push(`Prowizja od ${najem ? 'najemcy' : 'kupującego'}: ${prowizjaKlienta(o)}`);
-  // koszt wejścia: pierwszy miesiąc, kaucja i prowizja — tylko gdy znamy każdą kwotę
-  const prow = o.prowizjaKl === 'brak' ? 0 : o.prowizjaKl === 'tak' && o.prowizjaKlCzynsz && o.cena ? Number(o.cena) : null;
-  if (razem !== null && prow !== null) {
-    const co = ['pierwszy miesiąc', o.kaucja ? 'kaucja' : '', prow ? 'prowizja' : ''].filter(Boolean);
-    k.push(`Na start: ${zl(razem + Number(o.kaucja || 0) + prow)} (${wyliczenie(co)})`);
-  }
-  return k;
-}
-// warunki najmu: rodzaj umowy, minimalny okres, zwierzęta
-export function warunki(o) {
-  if (o.transakcja !== 'najem') return [];
-  const w = [];
-  const u = { okazjonalny: 'Umowa: najem okazjonalny', zwykly: 'Umowa najmu', instytucjonalny: 'Umowa: najem instytucjonalny' }[o.umowaNajmu];
-  if (u) w.push(`${u}${o.minOkres ? `, minimum ${o.minOkres}${nbsp}mies.` : ''}`);
-  else if (o.minOkres) w.push(`Minimalny okres najmu: ${o.minOkres}${nbsp}mies.`);
-  const z = { tak: 'Zwierzęta: akceptowane', nie: 'Bez zwierząt', uzgodnienie: 'Zwierzęta: do uzgodnienia' }[o.zwierzeta];
-  if (z) w.push(z);
-  return w;
-}
-
-// ---------- opis pełny (Otodom, OLX, strona) ----------
-export function opis(o, ctx = {}) {
-  const najem = o.transakcja === 'najem';
+  const [lead, podmiot, g, wSrodku] = rzecz(o);
   const A = [];
-  // wstęp: z faktów albo własny (własny zastępuje automatyczny)
-  A.push(o.lead && o.lead.trim() ? zdanie(o.lead) : wstepAuto(o));
-  const pt = pietroTekst(o);
 
-  // w skrócie
-  const s = [];
-  if (o.pow) s.push(`Powierzchnia: ${m2(o.pow)}${wg(o, 'pow')}`);
-  if (o.dzialkaPow) s.push(`Działka: ${m2(o.dzialkaPow)}${wg(o, 'dzialkaPow')}`);
-  if (o.pokoje) s.push(`${o.pokoje} ${pokojeSlowo(o.pokoje)}${o.nieprzechodnie && Number(o.pokoje) > 1 ? ', wszystkie nieprzechodnie' : ''}`);
-  if (pt) s.push(`Piętro: ${Number(o.pietro) === 0 ? 'parter' : Number(o.pietro) < 0 ? 'suterena' : o.pietro}${o.pieter ? ` z${nbsp}${o.pieter}` : ''}${o.winda === 'tak' ? ', winda' : o.winda === 'nie' ? ', bez windy' : ''}`);
-  const bud = [wybor('material', o.material), wybor('technologia', o.technologia)].filter(Boolean).join(', ').toLowerCase();
-  if (o.rok || bud) s.push(`Budynek: ${[bud, o.rok ? `rok budowy ${o.rok}${wg(o, 'rok')}` : ''].filter(Boolean).join(', ')}`);
-  if (o.stan) s.push(`Stan: ${wybor('stan', o.stan).toLowerCase()}`);
-  if (znane(o.ogrzewanie)) s.push(`Ogrzewanie: ${wybor('ogrzewanie', o.ogrzewanie).toLowerCase()}${wg(o, 'ogrzewanie')}`);
-  // plastikowe okna to dziś standard — w ogłoszeniu tylko strona świata
-  if (znane(o.okna) && o.okna !== 'plastikowe') s.push(`Okna: ${wybor('okna', o.okna).toLowerCase()}${o.ekspozycja ? `, na ${o.ekspozycja}` : ''}`);
-  else if (o.ekspozycja) s.push(`Okna na ${o.ekspozycja}`);
-  if (o.balkon && o.balkon !== 'brak') s.push(`${wybor('balkon', o.balkon)}${o.balkonPow ? ` ${m2(o.balkonPow)}` : ''}`);
-  if (o.piwnica && o.piwnica !== 'brak') s.push(wybor('piwnica', o.piwnica));
-  if (o.parking && o.parking !== 'brak') {
-    const PARK = { podziemny: 'miejsce w garażu podziemnym', naziemny: 'przypisane miejsce naziemne', garaz: 'garaż', ulica: 'ogólnodostępny, bez przypisanego miejsca' };
-    let p = `Parking: ${PARK[o.parking] || wybor('parking', o.parking).toLowerCase()}`;
-    if (['podziemny', 'naziemny', 'garaz'].includes(o.parking) && o.parkingCena !== undefined && o.parkingCena !== null && o.parkingCena !== '') {
-      p += Number(o.parkingCena) === 0 ? ` (w${nbsp}cenie)` : ` (dodatkowo ${zl(o.parkingCena)}${najem ? '/mies.' : ''})`;
-    }
-    s.push(p);
-  }
-  if (!najem && o.wlasnosc) s.push(`Forma własności: ${wybor('wlasnosc', o.wlasnosc).toLowerCase()}${wg(o, 'wlasnosc')}`);
-  if (najem && o.umeblowanie) s.push(wybor('umeblowanie', o.umeblowanie));
-  if (o.dostepneOd) s.push(`Dostępne od ${dataSlownie(o.dostepneOd)}`);
-  if (s.length) A.push(`W SKRÓCIE\n${s.map((x) => `– ${x}`).join('\n')}`);
+  // 1. wstęp: co, gdzie, w jakim budynku, od kiedy
+  if (o.lead && o.lead.trim()) A.push(zdanieZ(oczysc(o.lead)));
+  else A.push(wstepAuto(o));
 
-  // pomieszczenia
-  const pom = (o.pom || []).filter((p) => p.nazwa || p.typ);
+  // 2. układ i wnętrze
+  const p2 = [];
+  const n = Number(o.pokoje);
+  if (o.nieprzechodnie && n > 1) p2.push(zdanieZ(`${LICZEBNIK[n] || 'wszystkie'} pokoje są osobne, nieprzechodnie`));
+  const pom = (o.pom || []).filter((p) => p && (p.nazwa || p.typ));
   if (pom.length) {
-    A.push(`POMIESZCZENIA\n${pom.map((p) => `– ${p.nazwa || p.typ}${(p.mRzut ?? p.m) ? `: ${m2(p.mRzut ?? p.m)}` : ''}${p.a && p.b ? ` (${liczba(p.a)} × ${liczba(p.b)} m)` : ''}${p.opis ? ` — ${punkt(p.opis).replace(/^./, (c) => c.toLowerCase())}` : ''}`).join('\n')}`);
+    const nazwy = pom.map((p) => { const m = p.mRzut ?? p.m; return `${pierwszaMala(oczysc(p.nazwa || p.typ))}${m ? ` (${m2(m)})` : ''}`; });
+    p2.push(`${wSrodku || 'Układ:'}${wSrodku ? (nazwy.length > 1 ? ' są:' : ' jest:') : ''} ${wyliczenie(nazwy)}.`);
+    for (const p of pom) {
+      if (!p.opis) continue;
+      const op = pierwszaMala(oczysc(p.opis).replace(/\.$/, ''));
+      p2.push(zdanieZ(`${oczysc(p.nazwa || p.typ)}${/^(z|ze|w|we|na|od|do|po|przy|bez)\s/.test(op) ? ' ' : ': '}${op}`));
+    }
   }
+  const juz = [];
+  if (o.balkon && o.balkon !== 'brak') juz.push(/balkon|taras|loggi|ogród/i);
+  if (o.wyp && o.wyp.klima) juz.push(/klimatyzac/i);
+  if (o.winda === 'tak') juz.push(/\bwind/i);
+  if (o.nieprzechodnie) juz.push(/nieprzechodn/i);
+  for (const a of o.atuty || []) { const t = a && atutCzysty(a.t, juz); if (t) p2.push(t); }
+  if (p2.length) A.push(p2.join(' '));
 
-  // wyposażenie
+  // 3. balkon, światło, ciepło, parking
+  const p3 = [];
+  if (o.balkon && o.balkon !== 'brak') {
+    const b = wybor('balkon', o.balkon);
+    p3.push(o.balkonPow ? `${b} ma ${m2(o.balkonPow)}.` : `Do ${{ n: 'mieszkania', m: 'lokalu', f: 'nieruchomości' }[g]} należy ${b.toLowerCase()}.`);
+  }
+  if (o.ekspozycja) {
+    const e = oczysc(o.ekspozycja).replace(/\.$/, '');
+    const pory = KIERUNKI.filter(([k]) => e.toLowerCase().includes(k)).map(([, p]) => p);
+    const mat = znane(o.okna) && o.okna !== 'plastikowe' ? ` (${wybor('okna', o.okna).toLowerCase()})` : '';
+    p3.push(`Okna${mat} wychodzą na ${pierwszaMala(e)}${pory.length ? `, więc słońce jest tu ${wyliczenie(pory)}` : ''}.`);
+  } else if (znane(o.okna) && o.okna !== 'plastikowe') p3.push(`Okna są ${wybor('okna', o.okna).toLowerCase()}.`);
+  const klima = !!(o.wyp && o.wyp.klima);
+  if (znane(o.ogrzewanie)) p3.push(`Ogrzewanie ${wybor('ogrzewanie', o.ogrzewanie).toLowerCase()}${klima ? ', a na upały klimatyzacja' : ''}.`);
+  else if (klima) p3.push(`${podmiot} ma klimatyzację.`);
+  if (PARK_MIEJSCE[o.parking]) p3.push(`Do dyspozycji jest ${PARK_MIEJSCE[o.parking]}.`);
+  if (p3.length) A.push(p3.join(' '));
+
+  // 4. wyposażenie
   const wy = wyposazenie(o);
   if (wy.length || o.wypUwagi) {
-    const l = wy.map((g) => `– ${g.g}: ${g.el.join(', ').toLowerCase()}`);
-    if (o.wypUwagi) l.push(`– ${punkt(o.wypUwagi)}`);
-    A.push(`${najem ? 'WYPOSAŻENIE' : 'W CENIE ZOSTAJE'}\n${l.join('\n')}`);
+    const PRZED = { 'Kuchnia': 'W kuchni:', 'Łazienka i pranie': 'W łazience:', 'Meble': 'Meble:', 'Technika i bezpieczeństwo': 'Do tego:', 'Inne': 'Zostaje też:' };
+    const p4 = [];
+    for (const gr of wy) {
+      const el = gr.el.filter((x) => !(klima && x === 'Klimatyzacja')).map((x, i) => (gr.g === 'Inne' ? pierwszaMala(oczysc(x)) : x.toLowerCase()));
+      if (el.length) p4.push(`${PRZED[gr.g] || `${gr.g}:`} ${wyliczenie(el)}.`);
+    }
+    if (o.wypUwagi) p4.push(zdanieZ(oczysc(o.wypUwagi)));
+    if (p4.length) A.push(`${najem ? '' : 'W cenie zostaje wyposażenie. '}${p4.join(' ')}`);
   }
 
-  // atuty
-  const atuty = (o.atuty || []).map((a) => punkt(a.t)).filter(Boolean);
-  if (atuty.length) A.push(`${najem ? 'CO ZYSKUJESZ' : 'ATUTY'}\n${atuty.map((x) => `– ${x}`).join('\n')}`);
+  // 5. okolica i to, co warto wiedzieć — zdaniami
+  const p5 = [];
+  const ok = (o.okolica || []).filter((x) => x && x.nazwa);
+  const jak = { pieszo: 'pieszo', rower: 'rowerem', auto: 'autem', mpk: 'komunikacją' };
+  const zCzasem = ok.filter((x) => x.min).map((x) => `${malaPospolita(oczysc(x.nazwa).replace(/\.$/, ''))} (${x.min}${nbsp}${odmiana(x.min, 'minuta', 'minuty', 'minut')} ${jak[x.jak] || 'pieszo'})`);
+  if (zCzasem.length) p5.push(`Blisko: ${wyliczenie(zCzasem)}.`);
+  for (const x of ok.filter((y) => !y.min)) p5.push(zdanieZ(oczysc(x.nazwa)));
+  const mi = (o.minusy || []).map((m) => m && oczysc(m.t).replace(/\.$/, ''))
+    .filter((x) => x && !(o.winda === 'nie' && /^(brak|bez) windy\b/i.test(x)));
+  if (mi.length) p5.push(`Warto wiedzieć: ${mi.map((x, i) => (i ? pierwszaWielka(x) : pierwszaMala(x))).join('. ')}.`);
+  if (p5.length) A.push(p5.join(' '));
 
-  // koszty
-  const k = koszty(o);
-  if (k.length) A.push(`KOSZTY\n${k.map((x) => `– ${x}`).join('\n')}`);
-  const wa = warunki(o);
-  if (wa.length) A.push(`WARUNKI NAJMU\n${wa.map((x) => `– ${x}`).join('\n')}`);
-
-  // okolica
-  const ok = (o.okolica || []).filter((x) => x.nazwa);
-  if (ok.length) {
-    const jak = { pieszo: 'pieszo', rower: 'rowerem', auto: 'autem', mpk: 'komunikacją' };
-    A.push(`OKOLICA\n${ok.map((x) => `– ${punkt(x.nazwa)}${x.min ? ` — ${x.min}${nbsp}min ${jak[x.jak] || 'pieszo'}` : ''}`).join('\n')}`);
-  }
-
-  // co warto wiedzieć — uczciwie
-  const mi = (o.minusy || []).map((m) => punkt(m.t)).filter(Boolean);
-  if (mi.length) A.push(`CO WARTO WIEDZIEĆ\n${mi.map((x) => `– ${x}`).join('\n')}`);
-
-  // sprawdziliśmy
+  // 6. co sprawdziliśmy
   const w = o.weryf || {};
-  const spr = WERYFIKACJA.filter((x) => (!x.dla || x.dla === o.transakcja) && w[x.k]?.ok);
-  if (spr.length) A.push(`SPRAWDZILIŚMY\n${spr.map((x) => `– ${x.og}${w[x.k].d ? ` — ${data(w[x.k].d)}` : ''}`).join('\n')}`);
+  const spr = WERYFIKACJA.filter((x) => (!x.dla || x.dla === o.transakcja) && w[x.k]?.ok).map((x) => SPRAWDZILISMY[x.k]);
+  if (spr.length) A.push(`Przed publikacją sprawdziliśmy ${wyliczenie(spr)}.`);
+  return A;
+}
+const SPRAWDZILISMY = { kw: 'księgę wieczystą (właściciel, hipoteki, roszczenia)', kwN: 'zgodność właściciela z księgą wieczystą',
+  oplaty: 'brak zaległości w opłatach', meldunek: 'brak osób zameldowanych', mpzp: 'plan miejscowy lub warunki zabudowy',
+  pomiar: 'powierzchnię pomiarem na miejscu', stan: 'stan techniczny na miejscu', swiad: 'świadectwo charakterystyki energetycznej' };
 
-  // świadectwo
-  if (o.swiad === 'tak') {
-    const e = [];
-    if (o.eu !== undefined) e.push(`EU ${liczba(o.eu)} kWh/(m²·rok)`);
-    if (o.ek !== undefined) e.push(`EK ${liczba(o.ek)} kWh/(m²·rok)`);
-    if (o.ep !== undefined) e.push(`EP ${liczba(o.ep)} kWh/(m²·rok)`);
-    if (o.oze !== undefined) e.push(`udział OZE ${liczba(o.oze)}%`);
-    if (o.co2 !== undefined) e.push(`emisja CO₂ ${liczba(o.co2, 4)} t CO₂/(m²·rok)`);
-    A.push(`ŚWIADECTWO CHARAKTERYSTYKI ENERGETYCZNEJ\n${e.join('; ')}.`);
-  } else if (o.swiad === 'nie') {
-    A.push('Świadectwo charakterystyki energetycznej: w przygotowaniu.');
-  }
-
-  // wizualizacje
+export function opis(o, ctx = {}) {
+  const A = akapity(o);
+  const f = fakty(o);
+  if (f.length) A.push(`Najważniejsze informacje\n${f.join('\n')}`);
   if ((o.zdj || []).some((z) => z.wiz)) A.push('Zdjęcia oznaczone „Wizualizacja” pokazują pomieszczenia z meblami dodanymi cyfrowo. Obok każdej wizualizacji jest oryginalne zdjęcie.');
-
   if ((o.zdj || []).some((z) => z.pom === 'rzut')) A.push('Rzut lokalu jest w galerii zdjęć.');
-
-  // stopka
   A.push('Zapraszamy na prezentację.');
   const ag = ctx.agent || {};
   const st = [`${ag.firma || 'AM Nieruchomości'}${ag.haslo ? ` — ${ag.haslo}` : ''}`];
@@ -604,8 +791,8 @@ export const PUSTE_SLOWA = [
   { r: /unikat|unikaln/i, p: 'Nic nie mówi. Napisz, czego nie ma w innych ofertach.' },
   { r: /wyjątkow|niepowtarzaln/i, p: 'Opinia zamiast faktu. Zastąp konkretem.' },
   { r: /must\s*see|\bhit\b/i, p: 'Język z tablic ogłoszeń. Zastąp faktem.' },
-  { r: /rewelacyjn|fenomenaln|bajeczn|zjawiskow|cudown|fantastyczn|niesamowit|wymarzon|obłędn|genialn/i, p: 'Przymiotnik bez treści. Opisz, co widać lub co da się zmierzyć.' },
-  { r: /najlepsz|najpiękniejsz|najtańsz|najlepiej/i, p: 'Stopień najwyższy wymaga dowodu. Usuń albo podaj porównanie.' },
+  { r: /rewelacyjn|fenomenaln|bajeczn|zjawiskow|cudown|fantastyczn|niesamowit|wymarzon|obłędn|genialn|ogromn/i, p: 'Przymiotnik bez treści. Opisz, co widać lub co da się zmierzyć.' },
+  { r: /najlepsz|najpiękniejsz|najtańsz|najlepiej|najwyższ/i, p: 'Stopień najwyższy wymaga dowodu. Usuń albo podaj porównanie.' },
   { r: /idealn|perfekcyjn/i, p: 'Każdy ma inny ideał. Napisz, dla kogo i dlaczego.' },
   { r: /luksus|prestiż|ekskluzywn|elitarn/i, p: 'Pokaż to konkretem: materiały, marki, wyposażenie.' },
   { r: /nie przegap|ostatnia szansa|tylko teraz|spiesz|pośpiesz|pospiesz|nie czekaj|szybko się sprzeda/i, p: 'Presja na kupującego. Nie stosujemy.' },

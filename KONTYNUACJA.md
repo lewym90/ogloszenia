@@ -3,6 +3,12 @@
 Repo: lewym90/ogloszenia (aplikacja: https://lewym90.github.io/ogloszenia/).
 Stan: wersja 1.5.0 (rzut z edytora openPlan3D po polsku, połączony z ofertą; wcześniej 1.4.0: kopia zapasowa, kosz) (18.11.2026). Serwer 1.3.0. Firma rusza ok. luty/marzec 2027 — do tego czasu aplikacja testowa.
 
+## Ogłoszenie prozą (1.18.0, 29.11.2026)
+- Opis to akapity jak u dobrego pośrednika (`akapity()`): wstęp (co, gdzie, budynek, od kiedy), układ i wnętrze, balkon/światło/ciepło/parking, wyposażenie, okolica razem z „warto wiedzieć”, co sprawdziliśmy. Bez nagłówków WIELKIMI LITERAMI i list z myślnikami; pusty akapit znika.
+- Fakty i koszty w jednym bloku „Najważniejsze informacje” na końcu (`fakty()`, `koszty()`, `warunki()`).
+- Wpisy z pól czyści `oczysc()`: literówki ze słownika ogłoszeń (`SLOWNIK`, tylko pewne poprawki), krzyk WIELKIMI, „!”, spacje przy przecinkach. Z atutów wypadają puste słowa (też „najwyższa”, „ogromny”) i powtórki faktów z pól.
+- Odmiana: miejscowość w miejscowniku (`MIASTA`), „trzypokojowe”, „wszystkie trzy pokoje”, rodzaj gramatyczny wg typu nieruchomości.
+
 ## Ogłoszenie (1.17.0, 28.11.2026)
 - Wstęp mówi o najmocniejszych faktach (pokoje nieprzechodnie, balkon z metrażem, strona świata, klimatyzacja, garaż) i dostępności, nie powtarza „W skrócie”. Tytuł z metrażem balkonu.
 - Koszty (`koszty()`): przy najmie czynsz administracyjny jedną kwotą, bez składników; „Razem co miesiąc” + co najemca płaci ponad to (prąd wg licznika, internet); „Na start” (pierwszy miesiąc, kaucja, prowizja — tylko gdy znamy każdą kwotę). Umowa i zwierzęta w „WARUNKI NAJMU” (`warunki()`).

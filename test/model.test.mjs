@@ -21,7 +21,7 @@ let ok = 0;
 const test = (n, f) => { f(); ok++; console.log('✔', n); };
 
 test('tytuł', () => {
-  assert.equal(M.tytul(o), '3 pokoje, 52,4 m², Czuby Północne — pokoje nieprzechodnie, balkon 3,2 m²');
+  assert.equal(M.tytul(o), '3 pokoje, 52,4\u00a0m², Czuby Północne — balkon 3,2\u00a0m², pokoje nieprzechodnie');
   assert.equal(M.tytul({ ...o, tytul: 'Własny tytuł' }), 'Własny tytuł');
   assert.equal(M.pokojeSlowo(1), 'pokój'); assert.equal(M.pokojeSlowo(5), 'pokoi'); assert.equal(M.pokojeSlowo(22), 'pokoje'); assert.equal(M.pokojeSlowo(12), 'pokoi');
 });
@@ -29,18 +29,23 @@ test('liczby po polsku', () => {
   assert.equal(M.zl(489000), '489 000 zł');
   assert.equal(M.parsujLiczbe('52,4'), 52.4); assert.equal(M.parsujLiczbe('489 000 zł'), 489000); assert.equal(M.parsujLiczbe(''), null);
 });
-test('opis zawiera fakty, koszty, minusy, weryfikację i świadectwo', () => {
+test('opis prozą, fakty i koszty w jednym bloku na końcu', () => {
   const t = M.opis(o, { agent: { nazwa: 'Marek Lewandowski', telefon: '600 100 200' } });
   console.log('\n----- OPIS -----\n' + t + '\n----- KONIEC -----\n');
-  assert.match(t, /Na sprzedaż mieszkanie 3-pokojowe, 52,4/);
-  assert.match(t, /ul\. Wileńska, Czuby Północne, Lublin/);
-  assert.match(t, /Piętro: 3 z 4, bez windy/);
-  assert.match(t, /Media: średnio ok\. 180 zł\/mies\. \(wg właściciela\)/);
-  assert.match(t, /Kupujący nie płaci prowizji/);
-  assert.match(t, /CO WARTO WIEDZIEĆ\n– Brak windy/);
-  assert.match(t, /SPRAWDZILIŚMY\n– Księga wieczysta: właściciel, hipoteki, roszczenia — 02\.03\.2027/);
+  assert.match(t, /^Na sprzedaż trzypokojowe mieszkanie o powierzchni 52,4\sm² w Lublinie, w dzielnicy Czuby Północne\./);
+  assert.match(t, /Mieszkanie jest na 3\.\spiętrze w bloku z\s1978\sroku, bez windy\. Jest do odświeżenia/);
+  assert.match(t, /Kuchnia z oknem\./);
+  assert.match(t, /słońce jest tu rano i po południu/);
+  assert.match(t, /Blisko: przystanek MPK \(3\sminuty pieszo\)/);
+  assert.doesNotMatch(t, /Warto wiedzieć: brak windy/, 'winda jest już we wstępie');
+  assert.match(t, /Przed publikacją sprawdziliśmy księgę wieczystą/);
+  assert.match(t, /\n\nNajważniejsze informacje\nCena: 489\s000\szł \(9\s332\szł\/m²\)/);
+  assert.match(t, /Media: średnio ok\. 180\szł\/mies\. \(wg właściciela\)/);
+  assert.match(t, /Prowizja: kupujący nie płaci/);
+  assert.match(t, /piętro 3 z\s4, bez windy/);
   assert.match(t, /EP 145,7 kWh/);
-  assert.match(t, /Cena za m²: 9 332 zł/);
+  assert.doesNotMatch(t, /^[A-ZĄĆĘŁŃÓŚŹŻ ]{6,}$/m, 'bez nagłówków wielkimi literami');
+  assert.doesNotMatch(t, /^– /m, 'bez list z myślnikami');
   assert.doesNotMatch(t, /undefined|NaN|null/);
 });
 test('krótka wersja i pola portalu', () => {
@@ -52,30 +57,31 @@ test('krótka wersja i pola portalu', () => {
   assert.ok(p.find((x) => x.e === 'Powierzchnia (m²)').v === '52,4');
   assert.ok(p.some((x) => x.e.startsWith('EP')));
 });
-test('najem: inne sekcje', () => {
+test('najem: koszty i warunki w bloku faktów', () => {
   const n = { ...o, transakcja: 'najem', cena: 2400, kaucja: 4800, umeblowanie: 'tak', zwierzeta: 'uzgodnienie', minOkres: 12, umowaNajmu: 'okazjonalny' };
   const t = M.opis(n, {});
-  assert.match(t, /Do wynajęcia mieszkanie 3-pokojowe/);
-  assert.match(t, /Najem: 2\s400\szł\/mies\./);
-  assert.match(t, /Razem co miesiąc: 3\s040\szł, do tego media, średnio ok\. 180\szł/);
+  assert.match(t, /^Do wynajęcia trzypokojowe mieszkanie/);
+  assert.match(t, /Jest umeblowane, do odświeżenia/);
+  assert.match(t, /Najem: 2\s400\szł\/mies\. \+ czynsz administracyjny 640\szł\/mies\./);
+  assert.match(t, /Razem co miesiąc: 3\s040\szł \+ media, średnio ok\. 180\szł/);
   assert.match(t, /Na start: 7\s840\szł \(pierwszy miesiąc i kaucja\)/);
-  assert.match(t, /WARUNKI NAJMU\n– Umowa: najem okazjonalny, minimum 12\smies\.\n– Zwierzęta: do uzgodnienia/);
+  assert.match(t, /Warunki: najem okazjonalny na minimum 12\smies\. · zwierzęta do uzgodnienia/);
   assert.doesNotMatch(t, /fundusz remontowy/, 'przy najmie bez składników czynszu');
-  assert.match(t, /Kaucja: 4 800 zł/);
-  assert.match(t, /Najemca nie płaci prowizji/);
-  assert.doesNotMatch(t, /Cena za m²/);
+  assert.match(t, /Kaucja: 4\s800\szł \(zwrotna\)/);
+  assert.match(t, /Prowizja: najemca nie płaci/);
+  assert.doesNotMatch(t, /Cena:|zł\/m²\)/);
 });
 test('prowizja równa czynszowi przelicza się z ceną', () => {
   const n = { ...o, transakcja: 'najem', cena: 3500, kaucja: 7000, prowizjaKl: 'tak', prowizjaKlCzynsz: true };
-  assert.match(M.opis(n), /Prowizja od najemcy: 3\u00a0500\u00a0zł \(równowartość miesięcznego czynszu najmu, bez opłat administracyjnych\)/);
-  assert.match(M.opis({ ...n, cena: 3800 }), /Prowizja od najemcy: 3\u00a0800\u00a0zł/);
+  assert.match(M.opis(n), /Prowizja biura: 3\u00a0500\u00a0zł \(równowartość miesięcznego czynszu najmu\)/);
+  assert.match(M.opis({ ...n, cena: 3800 }), /Prowizja biura: 3\u00a0800\u00a0zł/);
   assert.match(M.krotki(n), /Prowizja od najemcy: 3\u00a0500/);
   assert.ok(M.checklista(n).find((x) => x.id === 'prowizja').ok);
   assert.equal(M.checklista({ ...n, cena: undefined }).find((x) => x.id === 'prowizja').ok, false);
   const pole = (k) => M.SEKCJE.flatMap((s) => s.pola).find((p) => p.k === k);
   assert.equal(M.poleWidoczne(pole('prowizjaKlTekst'), n), false, 'ręczne pole chowa się przy czynszu');
   assert.equal(M.poleWidoczne(pole('prowizjaKlCzynsz'), { ...n, transakcja: 'sprzedaz' }), false, 'przy sprzedaży nie ma czynszu');
-  assert.match(M.opis({ ...n, transakcja: 'sprzedaz', prowizjaKlTekst: '2% ceny' }), /Prowizja od kupującego: 2% ceny/);
+  assert.match(M.opis({ ...n, transakcja: 'sprzedaz', prowizjaKlTekst: '2% ceny' }), /Prowizja biura: 2% ceny/);
 });
 test('brak informacji nie trafia do ogłoszenia, wymiary liczą metraż', () => {
   const n = { ...o, technologia: 'nieznane', ogrzewanie: 'nieznane', okna: 'nieznane', material: 'blok', rok: undefined, rokNieznany: true,
@@ -83,8 +89,8 @@ test('brak informacji nie trafia do ogłoszenia, wymiary liczą metraż', () => 
   const t = M.opis(n);
   assert.doesNotMatch(t, /Brak informacji|nieznane/);
   assert.match(t, /Budynek: blok\n/);
-  assert.doesNotMatch(t, /Ogrzewanie:|Okna:/);
-  assert.match(t, /Salon: 17,81\u00a0m² \(4,2 × 4,24 m\)/);
+  assert.doesNotMatch(t, /Ogrzewanie|Okna są/);
+  assert.match(t, /W mieszkaniu jest: salon \(17,81\u00a0m²\)/);
   assert.ok(!M.polaPortalu(n).some((p) => /Brak informacji/.test(p.v)));
   assert.equal(M.metrazZWymiarow(3, 0), null); assert.equal(M.metrazZWymiarow('2.5', 4), 10);
   assert.ok(M.checklista(n).find((x) => x.id === 'rok').ok, 'nie wiem = punkt zaliczony');
@@ -125,9 +131,9 @@ test('pola zależne od rodzaju i transakcji', () => {
 test('wyposażenie w ogłoszeniu i polach portalu', () => {
   const n = { ...M.nowaOferta('w1'), transakcja: 'najem', wyp: { lodowka: true, pralka: true }, wypInne: [{ t: 'Robot sprzątający' }] };
   const t = M.opis(n);
-  assert.match(t, /WYPOSAŻENIE\n– Kuchnia: lodówka\n– Łazienka i pranie: pralka\n– Inne: robot sprzątający/);
+  assert.match(t, /W kuchni: lodówka\. W łazience: pralka\. Zostaje też: robot sprzątający\./);
   assert.ok(M.polaPortalu(n).some((x) => x.v === 'Lodówka, Pralka, Robot sprzątający'));
-  assert.match(M.opis({ ...n, transakcja: 'sprzedaz' }), /W CENIE ZOSTAJE/);
+  assert.match(M.opis({ ...n, transakcja: 'sprzedaz' }), /W cenie zostaje wyposażenie\. W kuchni/);
   assert.ok(M.kontrolaSlow({ ...n, wypUwagi: 'Idealne meble!' }).length >= 2, 'uwagi do wyposażenia przechodzą kontrolę słów');
 });
 test('klienci, prezentacje i dokumenty nie trafiają do ogłoszenia', () => {
@@ -156,12 +162,13 @@ test('najem: razem co miesiąc, ponad tę kwotę i koszt na start', () => {
   const n = { transakcja: 'najem', rodzaj: 'mieszkanie', miasto: 'Kraków', cena: 3500, czynsz: 500, czynszKto: 'najemca', czynszObejmuje: 'fundusz remontowy',
     prad: 'licznik', internet: 'najemca', kaucja: 3500, prowizjaKl: 'tak', prowizjaKlCzynsz: true };
   const k = M.koszty(n).join('|').replace(/\u00a0/g, ' ');
-  assert.ok(k.includes('Czynsz administracyjny: 500 zł/mies. (płaci najemca)|'), k);
-  assert.ok(k.includes('Razem co miesiąc: 4 000 zł, do tego prąd według licznika i internet we własnym zakresie'), k);
+  assert.ok(k.startsWith('Najem: 3 500 zł/mies. + czynsz administracyjny 500 zł/mies.|'), k);
+  assert.ok(k.includes('Razem co miesiąc: 4 000 zł + prąd według licznika i internet we własnym zakresie'), k);
+  assert.ok(k.includes('Kaucja: 3 500 zł (zwrotna)'), k);
   assert.ok(k.includes('Na start: 11 000 zł (pierwszy miesiąc, kaucja i prowizja)'), k);
   // czynsz wliczony w najem nie liczy się drugi raz, ryczałt za prąd wchodzi do sumy
   const k2 = M.koszty({ ...n, czynszKto: 'w_cenie', prad: 'ryczalt', pradKwota: 150, internet: 'w_cenie' }).join('|').replace(/\u00a0/g, ' ');
-  assert.ok(k2.includes('Razem co miesiąc: 3 650 zł|'), k2);
+  assert.ok(k2.includes('czynsz administracyjny wliczony|Razem co miesiąc: 3 650 zł (w tym ryczałt za prąd 150 zł i internet)|'), k2);
   // prowizja wpisana tekstem — kosztu na start nie zgadujemy
   assert.ok(!M.koszty({ ...n, prowizjaKlCzynsz: false, prowizjaKlTekst: '50% czynszu' }).some((x) => x.startsWith('Na start')));
   // przy sprzedaży bez sum
@@ -174,5 +181,21 @@ test('miasto nie podstawia się samo, świadectwo nie blokuje', () => {
   const sw = M.checklista({ ...bez, miasto: 'Kraków' }).find((x) => x.id === 'swiad');
   assert.equal(sw.twarde, false, 'brak świadectwa w ogłoszeniu nie zatrzymuje publikacji');
   assert.equal(M.dataSlownie('2026-12-01'), '1\u00a0grudnia 2026');
+});
+test('wpisy z pól: literówki, krzyk, puste słowa i powtórki', () => {
+  assert.equal(M.oczysc('Plac zabaw dla dzieci w pezposrednim sąsiedztwie!'), 'Plac zabaw dla dzieci w bezpośrednim sąsiedztwie.');
+  assert.equal(M.oczysc('SUPER  lokalizacja ,blisko'), 'super lokalizacja, blisko');
+  assert.equal(M.oczysc('Liczne sklepy, KFC, żłobek'), 'Liczne sklepy, KFC, żłobek', 'skróty i nazwy zostają');
+  const t = M.opis({ ...M.nowaOferta('a1'), transakcja: 'najem', rodzaj: 'mieszkanie', miasto: 'Lublin', dzielnica: 'Wrotków', pow: 50, pokoje: 3,
+    balkon: 'balkon', balkonPow: 12, wyp: { klima: true },
+    atuty: [{ t: 'Jasne i przestronne wnętrze, ogromny balkon, klimatyzacja, najwyższa jakość materiałów wnętrza,' }],
+    okolica: [{ nazwa: 'Liczne sklepy, KFC, żłobek i przedszkole w bezpośredniej okolicy' }, { nazwa: 'Biedronka', min: 2 }],
+    minusy: [{ t: 'Plac zabaw dla dzieci w pezposrednim sąsiedztwie' }] });
+  assert.match(t, /Jasne i przestronne wnętrze\./);
+  assert.doesNotMatch(t, /ogromny|najwyższa jakość|pezposrednim/);
+  assert.match(t, /Blisko: Biedronka \(2\sminuty pieszo\)/, 'nazwa własna wielką literą');
+  assert.match(t, /Liczne sklepy, KFC, żłobek i przedszkole w bezpośredniej okolicy\./);
+  assert.equal((t.split('Najważniejsze')[0].match(/klimatyzac/gi) || []).length, 1, 'klimatyzacja raz, nie w każdym akapicie');
+  console.log('----- Z WPISÓW -----\n' + t + '\n');
 });
 console.log(`\nModel: ${ok} testów OK`);
