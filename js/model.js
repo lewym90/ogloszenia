@@ -659,7 +659,7 @@ export function akapity(o) {
   const p3 = [];
   if (o.balkon && o.balkon !== 'brak') {
     const b = wybor('balkon', o.balkon);
-    p3.push(o.balkonPow ? `${b} ma ${m2(o.balkonPow)}.` : `Do ${{ n: 'mieszkania', m: 'lokalu', f: 'nieruchomości' }[g]} należy ${b.toLowerCase()}.`);
+    p3.push(o.balkonPow ? `${b} ma ${m2(o.balkonPow)}.` : `Do ${{ mieszkanie: 'mieszkania', dom: 'domu', lokal: 'lokalu', pokoj: 'pokoju' }[o.rodzaj] || 'nieruchomości'} należy ${b.toLowerCase()}.`);
   }
   if (o.ekspozycja) {
     const e = oczysc(o.ekspozycja).replace(/\.$/, '');
