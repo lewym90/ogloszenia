@@ -21,7 +21,7 @@ let ok = 0;
 const test = (n, f) => { f(); ok++; console.log('✔', n); };
 
 test('tytuł', () => {
-  assert.equal(M.tytul(o), '3 pokoje, 52,4\u00a0m², Czuby Północne — balkon 3,2\u00a0m², pokoje nieprzechodnie');
+  assert.equal(M.tytul(o), '3 pokoje, 52,4\u00a0m², ul.\u00a0Wileńska, Czuby Północne — balkon 3,2\u00a0m², pokoje nieprzechodnie');
   assert.equal(M.tytul({ ...o, tytul: 'Własny tytuł' }), 'Własny tytuł');
   assert.equal(M.pokojeSlowo(1), 'pokój'); assert.equal(M.pokojeSlowo(5), 'pokoi'); assert.equal(M.pokojeSlowo(22), 'pokoje'); assert.equal(M.pokojeSlowo(12), 'pokoi');
 });
@@ -32,7 +32,9 @@ test('liczby po polsku', () => {
 test('opis prozą, fakty i koszty w jednym bloku na końcu', () => {
   const t = M.opis(o, { agent: { nazwa: 'Marek Lewandowski', telefon: '600 100 200' } });
   console.log('\n----- OPIS -----\n' + t + '\n----- KONIEC -----\n');
-  assert.match(t, /^Na sprzedaż trzypokojowe mieszkanie o powierzchni 52,4\sm² w Lublinie, w dzielnicy Czuby Północne\./);
+  assert.match(t, /^Na sprzedaż trzypokojowe mieszkanie o powierzchni 52,4\sm² w Lublinie, w dzielnicy Czuby Północne \(ul\.\sWileńska\)\./);
+  assert.doesNotMatch(M.opis({ ...o, pokazUlice: false }), /Wileńsk/);
+  assert.doesNotMatch(M.tytul({ ...o, pokazUlice: false }), /Wileńsk/);
   assert.match(t, /Mieszkanie jest na 3\.\spiętrze w bloku z\s1978\sroku, bez windy\. Jest do odświeżenia/);
   assert.match(t, /Kuchnia z oknem\./);
   assert.match(t, /słońce jest tu rano i po południu/);
