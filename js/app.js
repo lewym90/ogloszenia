@@ -12,7 +12,7 @@ import * as HY from './hybryda.js';
 import * as AM from './obrobkaAM.js';
 import * as SN from './obrobkaSiec.js';
 
-export const WERSJA = '1.18.2';
+export const WERSJA = '1.18.3';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -435,13 +435,16 @@ const MIASTA = { 'Kraków': 'w Krakowie', 'Lublin': 'w Lublinie', 'Warszawa': 'w
   'Świątniki Górne': 'w Świątnikach Górnych', 'Kocmyrzów': 'w Kocmyrzowie', 'Świdnik': 'w Świdniku', 'Puławy': 'w Puławach', 'Chełm': 'w Chełmie',
   'Zamość': 'w Zamościu', 'Łęczna': 'w Łęcznej', 'Katowice': 'w Katowicach', 'Wrocław': 'we Wrocławiu', 'Gdańsk': 'w Gdańsku', 'Poznań': 'w Poznaniu',
   'Łódź': 'w Łodzi' };
+// „Pokazuj nazwę ulicy”: sama ulica, bez numeru domu
+const ulicaTekst = (o) => (o.pokazUlice && o.ulica && String(o.ulica).trim() ? `ul.${nbsp}${String(o.ulica).trim().replace(/^ul\.?\s*/i, '')}` : '');
 function gdzieZdanie(o) {
   const m = o.miasto ? String(o.miasto).trim() : '';
   const d = o.dzielnica ? String(o.dzielnica).trim() : '';
   const cz = [];
   if (m) cz.push(MIASTA[m] || `w miejscowości ${m}`);
   if (d) cz.push(/^os(\.|iedl)/i.test(d) ? d : `w dzielnicy ${d}`);
-  return cz.join(', ');
+  const u = ulicaTekst(o);
+  return cz.length && u ? `${cz.join(', ')} (${u})` : cz.join(', ');
 }
 const odmiana = (n, a, b, c) => { n = Math.abs(Number(n)); if (n === 1) return a; const r10 = n % 10, r100 = n % 100; return r10 >= 2 && r10 <= 4 && (r100 < 12 || r100 > 14) ? b : c; };
 const POKOJOWE = { 1: 'jednopokojowe', 2: 'dwupokojowe', 3: 'trzypokojowe', 4: 'czteropokojowe', 5: 'pięciopokojowe', 6: 'sześciopokojowe' };
@@ -584,6 +587,7 @@ export function tytul(o) {
   if (r === 'mieszkanie' && o.pokoje) cz.push(`${o.pokoje} ${pokojeSlowo(o.pokoje)}`);
   else cz.push(RODZAJE[r] || 'Nieruchomość');
   if (o.pow) cz.push(m2(o.pow));
+  if (ulicaTekst(o)) cz.push(ulicaTekst(o));
   if (o.dzielnica) cz.push(o.dzielnica);
   else if (o.miasto) cz.push(o.miasto);
   let t = cz.join(', ');
