@@ -417,6 +417,7 @@ const pierwszaMala = (s) => (s && s.length > 1 && s[1] === s[1].toLowerCase() ? 
 const malaPospolita = (s) => { const m = pierwszaMala(s); return SLOWNIK_SET.has((m.split(/[\s,]/)[0] || '').toLowerCase()) ? m : s; };
 const kropka = (s) => { s = String(s || '').trim().replace(/[,;:]+$/, ''); if (!s) return ''; return /[.?…]$/.test(s) ? s : `${s}.`; };
 const zdanieZ = (s) => kropka(pierwszaWielka(s));
+const zdania = (L) => L.filter(Boolean).join(' ');
 const wyliczenie = (L) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} i ${L[L.length - 1]}` : L.join(''));
 const pusteFrazy = () => PUSTE_SLOWA.slice(0, -2).map((x) => x.r);
 // atut wpisany jako lista po przecinku: bez pustych słów i bez tego, co ogłoszenie już mówi faktami
@@ -653,7 +654,7 @@ export function akapity(o) {
   if (o.winda === 'tak') juz.push(/\bwind/i);
   if (o.nieprzechodnie) juz.push(/nieprzechodn/i);
   for (const a of o.atuty || []) { const t = a && atutCzysty(a.t, juz); if (t) p2.push(t); }
-  if (p2.length) A.push(p2.join(' '));
+  if (zdania(p2)) A.push(zdania(p2));
 
   // 3. balkon, światło, ciepło, parking
   const p3 = [];
@@ -671,7 +672,7 @@ export function akapity(o) {
   if (znane(o.ogrzewanie)) p3.push(`Ogrzewanie ${wybor('ogrzewanie', o.ogrzewanie).toLowerCase()}${klima ? ', a na upały klimatyzacja' : ''}.`);
   else if (klima) p3.push(`${podmiot} ma klimatyzację.`);
   if (PARK_MIEJSCE[o.parking]) p3.push(`Do dyspozycji jest ${PARK_MIEJSCE[o.parking]}.`);
-  if (p3.length) A.push(p3.join(' '));
+  if (zdania(p3)) A.push(zdania(p3));
 
   // 4. wyposażenie
   const wy = wyposazenie(o);
@@ -683,7 +684,7 @@ export function akapity(o) {
       if (el.length) p4.push(`${PRZED[gr.g] || `${gr.g}:`} ${wyliczenie(el)}.`);
     }
     if (o.wypUwagi) p4.push(zdanieZ(oczysc(o.wypUwagi)));
-    if (p4.length) A.push(`${najem ? '' : 'W cenie zostaje wyposażenie. '}${p4.join(' ')}`);
+    if (zdania(p4)) A.push(`${najem ? '' : 'W cenie zostaje wyposażenie. '}${zdania(p4)}`);
   }
 
   // 5. okolica i to, co warto wiedzieć — zdaniami
@@ -696,7 +697,7 @@ export function akapity(o) {
   const mi = (o.minusy || []).map((m) => m && oczysc(m.t).replace(/\.$/, ''))
     .filter((x) => x && !(o.winda === 'nie' && /^(brak|bez) windy\b/i.test(x)));
   if (mi.length) p5.push(`Warto wiedzieć: ${mi.map((x, i) => (i ? pierwszaWielka(x) : pierwszaMala(x))).join('. ')}.`);
-  if (p5.length) A.push(p5.join(' '));
+  if (zdania(p5)) A.push(zdania(p5));
 
   // 6. co sprawdziliśmy
   const w = o.weryf || {};
